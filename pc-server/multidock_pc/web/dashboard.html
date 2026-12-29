@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MultiDock</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <style>
+    @font-face {
+      font-family: "Barlow";
+      src: url("/fonts/barlow_semibold.ttf") format("truetype");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Barlow";
+      src: url("/fonts/barlow_bold.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "IBM Plex Sans";
+      src: url("/fonts/ibm_plex_sans_regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "IBM Plex Sans";
+      src: url("/fonts/ibm_plex_sans_medium.ttf") format("truetype");
+      font-weight: 500 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    :root {
+      --canvas: #070a13;
+      --paper: #070a13;
+      --surface: #111622;
+      --rail: #ffffff;
+      --rail-hover: #f1f3f6;
+      --rail-line: #e4e6ec;
+      --line: #1c2333;
+      --ink: #ffffff;
+      --rail-ink: #070a13;
+      --muted: #9ba3b4;
+      --rail-muted: #5c6370;
+      --accent: #ff002c;
+      --accent-hover: #d90025;
+      --ok: #22c55e;
+      --display: "Barlow", sans-serif;
+      --sans: "IBM Plex Sans", sans-serif;
+      --mono: "IBM Plex Sans", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--canvas);
+      color: var(--ink);
+      display: flex;
+      min-height: 100vh;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    aside {
+      width: 236px;
+      background: var(--rail);
+      border-right: 1px solid var(--rail-line);
+      padding: 18px 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+      color: var(--rail-ink);
+    }
+    .brand {
+      padding: 2px 6px 20px;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 9px;
+      display: block;
+    }
+    .status-text {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--rail-muted);
+    }
+    .status-text.on { color: #16a34a; }
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--rail-muted);
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: var(--display);
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-btn:hover { background: var(--rail-hover); color: var(--rail-ink); }
+    .nav-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .nav-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .device-foot {
+      margin-top: auto;
+      padding: 12px 8px 2px;
+      border-top: 1px solid var(--rail-line);
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--rail-muted);
+    }
+    main {
+      flex: 1;
+      background: var(--paper);
+      padding: 32px 44px;
+      max-width: 880px;
+    }
+    h1 {
+      font-family: var(--display);
+      font-size: 23px;
+      font-weight: 700;
+      margin: 0 0 4px;
+      letter-spacing: -0.01em;
+    }
+    .lead {
+      color: var(--muted);
+      margin: 0 0 24px;
+      font-size: 13px;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .section-title {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 26px 0 8px;
+    }
+    .row-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      padding: 14px 0;
+      border-top: 1px solid var(--line);
+    }
+    .row-item:last-child { border-bottom: 1px solid var(--line); }
+    .row-meta strong { display: block; font-family: var(--display); font-size: 14.5px; font-weight: 600; letter-spacing: 0.005em; }
+    .row-meta span { color: var(--muted); font-size: 12.5px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex-shrink: 0; }
+    .btn {
+      background: var(--surface);
+      color: #ffffff;
+      border: 1px solid #263044;
+      border-radius: 5px;
+      padding: 7px 14px;
+      font-family: var(--display);
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .btn:hover, .btn:active, .btn.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn.sec {
+      background: var(--surface);
+      color: #ffffff;
+      border: 1px solid var(--line);
+    }
+    .btn.sec:hover, .btn.sec:active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    input[type="text"], select {
+      background: var(--surface);
+      color: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    input.code {
+      width: 126px;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+      font-size: 14px;
+      letter-spacing: 2px;
+      text-align: center;
+    }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 12px; }
+    .list { list-style: none; padding: 0; margin: 12px 0 0; }
+    .list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+    }
+    .list small { color: var(--muted); display: block; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 11px; }
+    .gp-tabs {
+      display: flex;
+      gap: 6px;
+      margin: 14px 0 10px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .gp-tab {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 6px 12px;
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .gp-tab:hover, .gp-tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .gp-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #33405c;
+    }
+    .gp-dot.on { background: var(--ok); }
+    .gp-tab.active .gp-dot.on { background: #ffffff; }
+    .gp-subtabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .gp-subpanel { display: none; }
+    .gp-subpanel.active { display: block; }
+    .x360-board {
+      display: grid;
+      grid-template-columns: 205px 1fr 205px;
+      gap: 14px;
+      align-items: start;
+      background: #0b101b;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .x360-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .x360-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .x360-meter {
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      color: #ffffff;
+      text-align: center;
+    }
+    .x360-row {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .x360-row.right {
+      grid-template-columns: 1fr 92px;
+    }
+    .x360-row label {
+      font-size: 12px;
+      color: var(--muted);
+      transition: color 0.1s;
+    }
+    .x360-row.right label { text-align: right; }
+    .x360-row.hot label, .x360-row:hover label { color: var(--accent); font-weight: 600; }
+    .x360-row select {
+      padding: 4px 6px;
+      font-size: 11.5px;
+      background: var(--surface);
+      border: 1px solid #242e42;
+      border-radius: 4px;
+      color: #ffffff;
+      width: 100%;
+    }
+    .x360-row.hot select, .x360-row:hover select { border-color: var(--accent); }
+    .x360-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .x360-center svg {
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+      display: block;
+    }
+    .x360-dpad-box {
+      width: 100%;
+      max-width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 6px;
+      border-top: 1px solid var(--line);
+    }
+    .motor-bar {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      width: 100%;
+      margin: 2px 0 4px;
+    }
+    .motor-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      color: #ffffff;
+      border: 1px solid #263044;
+      border-radius: 5px;
+      padding: 6px 10px;
+      font-family: var(--display);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .motor-btn:hover, .motor-btn:active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .motor-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+    }
+    .pad-btn {
+      fill: #182032;
+      stroke: #33405c;
+      stroke-width: 1.5;
+      transition: fill 0.08s, stroke 0.08s;
+    }
+    .pad-btn.hot {
+      fill: var(--accent);
+      stroke: #ff4d6a;
+    }
+    .pad-lbl {
+      fill: #d8deea;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 11px;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .map-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    input[type="range"] {
+      accent-color: var(--accent);
+      width: 160px;
+      cursor: pointer;
+    }
+    .chk-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .chk-row input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    #toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      background: #ffffff;
+      color: #070a13;
+      padding: 9px 14px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <span class="brand-left">
+        <img class="brand-logo" src="/logo.png" alt="MultiDock" />
+        <span>MultiDock</span>
+      </span>
+      <span id="conn-state" class="status-text">OFF</span>
+    </div>
+    <button class="nav-btn active" onclick="openTab('home', this)">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Início
+    </button>
+    <button class="nav-btn" onclick="openTab('network', this)">
+      <svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 20h.01"/></svg>Internet
+    </button>
+    <button class="nav-btn" onclick="openTab('bluetooth', this)">
+      <svg viewBox="0 0 24 24"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>Bluetooth
+    </button>
+    <button class="nav-btn" onclick="openTab('audio', this)">
+      <svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg>Áudio
+    </button>
+    <button class="nav-btn" onclick="openTab('input', this)">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>Mouse e Teclado
+    </button>
+    <button class="nav-btn" onclick="openTab('gamepad', this)">
+      <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/><path d="M6 12h4M8 10v4M15 11h.01M17 13h.01"/></svg>Gamepad
+    </button>
+    <button class="nav-btn" onclick="openTab('screen', this)">
+      <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Tela
+    </button>
+    <div class="device-foot" id="side-device">Sem aparelho</div>
+  </aside>
+
+  <main>
+    <section id="tab-home" class="panel active">
+      <h1 id="home-title">Conectar aparelho</h1>
+      <p class="lead" id="home-sub">Central local para compartilhar rede, áudio, mouse, teclado e gamepad.</p>
+
+      <div class="section-title">Meio de conexão</div>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Cabo USB ou Wi-Fi</strong>
+          <span id="transport-desc">No cabo USB, Tela e Áudio rodam juntos sem interferência no Bluetooth.</span>
+        </div>
+        <div class="actions">
+          <button id="btn-usb" class="btn" onclick="switchTransport('usb')">Conectar via USB</button>
+          <button id="btn-wifi" class="btn sec" onclick="switchTransport('wifi')">Usar Wi-Fi</button>
+        </div>
+      </div>
+
+      <div id="pair-section">
+        <div class="section-title">Pareamento rápido por QR Code</div>
+        <div class="row-item">
+          <div class="row-meta">
+            <strong>Escanear com o celular</strong>
+            <span>No app MultiDock, toque em Escanear QR Code do PC. Válido por 2 minutos.</span>
+            <div style="margin-top:10px">
+              <button class="btn sec" onclick="loadQr()">Atualizar QR Code</button>
+            </div>
+          </div>
+          <div id="qr-box" style="width:168px;height:168px;background:#fff;border:1px solid var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;padding:8px;flex-shrink:0">
+            <span class="mono" style="color:var(--muted)">Carregando...</span>
+          </div>
+        </div>
+
+        <div class="section-title">Ou parear por código de 6 dígitos</div>
+        <div class="row-item">
+          <div class="row-meta">
+            <strong>Código manual</strong>
+            <span>No app do celular, toque em Gerar código e informe abaixo.</span>
+          </div>
+          <div class="actions">
+            <input id="pair-host" type="text" placeholder="IP do celular" style="width:138px" class="mono" />
+            <input id="pair-code" class="code" type="text" maxlength="7" placeholder="000 000" />
+            <button class="btn" onclick="pairNow()">Conectar</button>
+          </div>
+        </div>
+        <div id="found-peers" class="actions" style="margin-top:10px"></div>
+      </div>
+
+      <div id="overview-section" style="display:none">
+        <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+          <span>Resumo do aparelho</span>
+          <button class="btn sec" style="padding:4px 10px;font-size:12px" onclick="showPairOther()">Trocar aparelho</button>
+        </div>
+        <div class="row-item">
+          <div class="row-meta"><strong>Internet</strong><span id="ov-net">—</span></div>
+          <span id="ov-net-state" class="mono">Parado</span>
+        </div>
+        <div class="row-item">
+          <div class="row-meta"><strong>Áudio do PC</strong><span id="ov-audio">Receptor de áudio no celular</span></div>
+          <span id="ov-audio-state" class="mono">Parado</span>
+        </div>
+        <div class="row-item">
+          <div class="row-meta"><strong>Bluetooth</strong><span id="ov-bt">Ponte BLE do celular</span></div>
+          <span id="ov-bt-state" class="mono">0 conectados</span>
+        </div>
+        <div class="row-item">
+          <div class="row-meta"><strong>Gamepad Xbox 360</strong><span id="ov-gp">Emulador XInput no Windows</span></div>
+          <span id="ov-gp-state" class="mono">Inativo</span>
+        </div>
+        <div class="row-item">
+          <div class="row-meta"><strong>2ª Tela Estendida</strong><span id="ov-scr">Monitor estendido no celular</span></div>
+          <span id="ov-scr-state" class="mono">Parado</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-network" class="panel">
+      <h1>Internet</h1>
+      <p class="lead">Roteie a conexão Wi-Fi ou móvel do celular para este PC em um clique.</p>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Compartilhar internet no PC</strong>
+          <span id="net-desc">Aguardando status da rede.</span>
+        </div>
+        <div class="actions">
+          <button id="btn-net-on" class="btn" onclick="shareInternet(true)">Ativar internet no PC</button>
+          <button class="btn sec" onclick="shareInternet(false)">Desativar</button>
+        </div>
+      </div>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Vínculo USB (RNDIS)</strong>
+          <span>Abre a configuração nativa de placa de rede USB no celular (sem proxy).</span>
+        </div>
+        <div class="actions">
+          <button class="btn sec" onclick="post('/api/network/tethering', {}, 'Configuração USB aberta no celular.')">Abrir no celular</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-bluetooth" class="panel">
+      <h1>Bluetooth</h1>
+      <p class="lead">Busque e pareie periféricos Bluetooth usando o rádio do celular.</p>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Varredura BLE</strong>
+          <span>Exibe dispositivos identificados próximos ao celular.</span>
+        </div>
+        <div class="actions">
+          <label class="chk-row"><input id="bt-show-unnamed" type="checkbox" onchange="refresh()" /> Mostrar sem nome</label>
+          <button class="btn" onclick="post('/api/bluetooth/scan', {duration_ms: 5000}, 'Buscando dispositivos por 5 segundos...')">Buscar dispositivos</button>
+        </div>
+      </div>
+      <ul id="bt-list" class="list"></ul>
+    </section>
+
+    <section id="tab-audio" class="panel">
+      <h1>Áudio</h1>
+      <p class="lead">Envie o som do Windows via UDP de baixa latência para o celular ou fone Bluetooth.</p>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Fonte de áudio</strong>
+          <span>Para silenciar as caixas do PC, selecione Virtual Speakers ou Digital Output no Windows.</span>
+        </div>
+        <select id="audio-dev" style="min-width:230px">
+          <option value="">Saída padrão do Windows</option>
+        </select>
+      </div>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Buffer de latência</strong>
+          <span>Equilibre tempo de resposta e estabilidade no Wi-Fi.</span>
+        </div>
+        <select id="audio-latency">
+          <option value="ultra">Ultra baixa (25 ms)</option>
+          <option value="balanced" selected>Equilibrada (55 ms)</option>
+          <option value="stable">Estável (110 ms)</option>
+        </select>
+      </div>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Compressão</strong>
+          <span>μ-law reduz o tráfego pela metade mantendo 48 kHz nativo.</span>
+        </div>
+        <select id="audio-quality">
+          <option value="light">Mono leve (μ-law)</option>
+          <option value="balanced" selected>Estéreo μ-law</option>
+          <option value="high">Mono PCM sem compressão</option>
+          <option value="max">Estéreo PCM 48 kHz</option>
+        </select>
+      </div>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Transmissão</strong>
+          <span id="audio-status" class="mono">Parado</span>
+        </div>
+        <div class="actions">
+          <button id="btn-aud-on" class="btn" onclick="startAudio()">Transmitir som</button>
+          <button class="btn sec" onclick="post('/api/audio', {action:'stop'}, 'Transmissão encerrada.')">Parar</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-input" class="panel">
+      <h1>Mouse e Teclado</h1>
+      <p class="lead">Controle o cursor, rolagem e digitação do Windows pelas abas Mouse e Teclado do celular.</p>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Receber entrada do celular</strong>
+          <span id="input-status" class="mono">Ativo</span>
+        </div>
+        <div class="actions">
+          <button id="btn-inp-on" class="btn" onclick="post('/api/input', {enabled:true}, 'Mouse e teclado ativados.')">Permitir</button>
+          <button class="btn sec" onclick="post('/api/input', {enabled:false}, 'Entrada remota pausada.')">Pausar</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-gamepad" class="panel">
+      <h1>Gamepad</h1>
+      <p class="lead">Emule até 4 controles Xbox 360 simultâneos no Windows com mapeamento completo de botões, gatilhos, eixos e vibração.</p>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Controles virtuais Xbox 360</strong>
+          <span id="gp-desc">Aguardando ativação ou comando do controle.</span>
+        </div>
+        <div class="actions">
+          <span id="gp-state" class="mono" style="margin-right:6px">Inativo</span>
+          <button id="btn-gp-on" class="btn" onclick="post('/api/gamepad', {action:'start'}, 'Controle Xbox 360 ativado.')">Ativar</button>
+          <button class="btn sec" onclick="post('/api/gamepad', {action:'stop'}, 'Controles desativados.')">Desativar</button>
+        </div>
+      </div>
+
+      <!-- Player slots P1..P4 (x360ce inspired) -->
+      <div class="gp-tabs">
+        <button class="gp-tab active" data-slot="1" onclick="selectGpSlot(1, this)"><span class="gp-dot" id="gp-dot-1"></span>Controle 1</button>
+        <button class="gp-tab" data-slot="2" onclick="selectGpSlot(2, this)"><span class="gp-dot" id="gp-dot-2"></span>Controle 2</button>
+        <button class="gp-tab" data-slot="3" onclick="selectGpSlot(3, this)"><span class="gp-dot" id="gp-dot-3"></span>Controle 3</button>
+        <button class="gp-tab" data-slot="4" onclick="selectGpSlot(4, this)"><span class="gp-dot" id="gp-dot-4"></span>Controle 4</button>
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <button class="gp-tab active" id="gp-sub-btn-map" onclick="openGpSub('map', this)">Geral (Mapeamento)</button>
+          <button class="gp-tab" id="gp-sub-btn-cal" onclick="openGpSub('cal', this)">Sensibilidade &amp; Vibração</button>
+        </div>
+      </div>
+
+      <div id="gp-sub-map" class="gp-subpanel active">
+        <div class="x360-board">
+          <!-- LEFT COLUMN -->
+          <div class="x360-col">
+            <div class="x360-head"><span>Esquerda</span><span id="gp-lt-num" class="x360-meter">0</span></div>
+            <div class="x360-row" data-btn="LT" onmouseenter="setCalloutHot('LT',true)" onmouseleave="setCalloutHot('LT',false)">
+              <select id="map-trig-lt" onchange="saveGamepadConfig()"><option value="lt">Gatilho LT</option><option value="rt">Gatilho RT</option></select>
+              <label>Gatilho (LT)</label>
+            </div>
+            <div class="x360-row" data-btn="LB" onmouseenter="setCalloutHot('LB',true)" onmouseleave="setCalloutHot('LB',false)"><select data-src="LB" onchange="saveGamepadConfig()"></select><label>Bumper (LB)</label></div>
+            <div class="x360-row" data-btn="BACK" onmouseenter="setCalloutHot('BACK',true)" onmouseleave="setCalloutHot('BACK',false)"><select data-src="BACK" onchange="saveGamepadConfig()"></select><label>Back</label></div>
+            <div class="x360-row" data-btn="START" onmouseenter="setCalloutHot('START',true)" onmouseleave="setCalloutHot('START',false)"><select data-src="START" onchange="saveGamepadConfig()"></select><label>Start</label></div>
+            <div class="x360-row" data-btn="GUIDE" onmouseenter="setCalloutHot('GUIDE',true)" onmouseleave="setCalloutHot('GUIDE',false)"><select data-src="GUIDE" onchange="saveGamepadConfig()"></select><label>Guide</label></div>
+
+            <div class="x360-meter" id="gp-ls-num" style="margin-top:6px">0.00 , 0.00</div>
+            <div class="x360-row" data-btn="L3" onmouseenter="setCalloutHot('L3',true)" onmouseleave="setCalloutHot('L3',false)">
+              <select id="map-axis-lx" onchange="saveGamepadConfig()"></select><label>Eixo X (Esq.)</label>
+            </div>
+            <div class="x360-row" data-btn="L3" onmouseenter="setCalloutHot('L3',true)" onmouseleave="setCalloutHot('L3',false)">
+              <select id="map-axis-ly" onchange="saveGamepadConfig()"></select><label>Eixo Y (Esq.)</label>
+            </div>
+            <div class="x360-row" data-btn="L3" onmouseenter="setCalloutHot('L3',true)" onmouseleave="setCalloutHot('L3',false)">
+              <select data-src="L3" onchange="saveGamepadConfig()"></select><label>Botão L3</label>
+            </div>
+          </div>
+
+          <!-- CENTER: Top View (LT/LB/RB/RT) + Front View (Xbox 360) + D-Pad selectors -->
+          <div class="x360-center">
+            <svg viewBox="0 0 360 315" aria-label="Controle Xbox 360 vista superior e frontal">
+              <defs>
+                <linearGradient id="padShell" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#252e42"/>
+                  <stop offset="55%" stop-color="#151c2b"/>
+                  <stop offset="100%" stop-color="#0c101a"/>
+                </linearGradient>
+                <radialGradient id="stickWell" cx="50%" cy="45%" r="55%">
+                  <stop offset="0%" stop-color="#20283b"/>
+                  <stop offset="100%" stop-color="#090d16"/>
+                </radialGradient>
+              </defs>
+
+              <!-- TOP VIEW (Triggers LT/RT + Bumpers LB/RB) -->
+              <path d="M56,22 C86,10 132,14 152,20 L208,20 C228,14 274,10 304,22 C318,30 322,48 312,62 C300,76 266,74 238,64 L122,64 C94,74 60,76 48,62 C38,48 42,30 56,22 Z"
+                    fill="url(#padShell)" stroke="#2f3b54" stroke-width="1.6"/>
+              <!-- USB Port center -->
+              <rect x="166" y="47" width="28" height="7" rx="3" fill="#070a13" stroke="#33405c"/>
+              <!-- LT / RT Triggers -->
+              <rect id="svg-lt-btn" class="pad-btn" data-btn="LT" x="92" y="14" width="26" height="34" rx="7"/>
+              <text class="pad-lbl" x="105" y="31" style="font-size:9.5px">LT</text>
+              <rect id="svg-rt-btn" class="pad-btn" data-btn="RT" x="242" y="14" width="26" height="34" rx="7"/>
+              <text class="pad-lbl" x="255" y="31" style="font-size:9.5px">RT</text>
+              <!-- LB / RB Bumpers -->
+              <path class="pad-btn" data-btn="LB" d="M52,44 C66,38 92,38 118,46 L114,57 C90,51 68,51 55,56 Z"/>
+              <path class="pad-btn" data-btn="RB" d="M308,44 C294,38 268,38 242,46 L246,57 C270,51 292,51 305,56 Z"/>
+
+              <!-- FRONT VIEW (Xbox 360 Silhouette) -->
+              <path d="M62,102 C88,90 134,92 158,96 L202,96 C226,92 272,90 298,102 C322,114 334,158 340,210 C346,260 336,298 308,306 C288,312 270,288 252,262 C238,242 228,240 206,240 L154,240 C132,240 122,242 108,262 C90,288 72,312 52,306 C24,298 14,260 20,210 C26,158 38,114 62,102 Z"
+                    fill="url(#padShell)" stroke="#2f3b54" stroke-width="1.8"/>
+
+              <!-- Guide + Back + Start -->
+              <circle class="pad-btn" data-btn="GUIDE" cx="180" cy="126" r="14"/>
+              <path d="M173,119 L187,133 M187,119 L173,133" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+              <circle class="pad-btn" data-btn="BACK" cx="144" cy="146" r="8"/>
+              <circle class="pad-btn" data-btn="START" cx="216" cy="146" r="8"/>
+
+              <!-- Left Stick (L3) -->
+              <circle cx="94" cy="154" r="24" fill="url(#stickWell)" stroke="#2c374f" stroke-width="1.5"/>
+              <circle id="svg-ls-knob" class="pad-btn" data-btn="L3" cx="94" cy="154" r="15"/>
+
+              <!-- D-Pad -->
+              <circle cx="134" cy="214" r="24" fill="#0d121d" stroke="#2c374f" stroke-width="1.3"/>
+              <rect class="pad-btn" data-btn="UP" x="126" y="191" width="16" height="17" rx="3"/>
+              <rect class="pad-btn" data-btn="DOWN" x="126" y="220" width="16" height="17" rx="3"/>
+              <rect class="pad-btn" data-btn="LEFT" x="111" y="206" width="17" height="16" rx="3"/>
+              <rect class="pad-btn" data-btn="RIGHT" x="140" y="206" width="17" height="16" rx="3"/>
+              <circle cx="134" cy="214" r="5" fill="#182032"/>
+
+              <!-- Right Stick (R3) -->
+              <circle cx="226" cy="214" r="24" fill="url(#stickWell)" stroke="#2c374f" stroke-width="1.5"/>
+              <circle id="svg-rs-knob" class="pad-btn" data-btn="R3" cx="226" cy="214" r="15"/>
+
+              <!-- Face Buttons Y B A X -->
+              <circle class="pad-btn" data-btn="Y" cx="266" cy="134" r="11"/>
+              <text class="pad-lbl" x="266" y="134">Y</text>
+              <circle class="pad-btn" data-btn="B" cx="286" cy="154" r="11"/>
+              <text class="pad-lbl" x="286" y="154">B</text>
+              <circle class="pad-btn" data-btn="A" cx="266" cy="174" r="11"/>
+              <text class="pad-lbl" x="266" y="174">A</text>
+              <circle class="pad-btn" data-btn="X" cx="246" cy="154" r="11"/>
+              <text class="pad-lbl" x="246" y="154">X</text>
+            </svg>
+
+            <!-- Separate Left / Right Motor test icons right below controller -->
+            <div class="motor-bar">
+              <button class="motor-btn" title="Testar motor esquerdo" onclick="post('/api/gamepad', {action:'test_rumble', motor:'left'}, 'Testando motor esquerdo...')">
+                <svg viewBox="0 0 24 24"><rect x="7" y="5" width="10" height="14" rx="2"/><path d="M3 8v8M21 8v8"/></svg>
+                Motor Esq.
+              </button>
+              <button class="motor-btn" title="Testar motor direito" onclick="post('/api/gamepad', {action:'test_rumble', motor:'right'}, 'Testando motor direito...')">
+                <svg viewBox="0 0 24 24"><rect x="7" y="5" width="10" height="14" rx="2"/><path d="M3 8v8M21 8v8"/></svg>
+                Motor Dir.
+              </button>
+              <button class="motor-btn" title="Parar vibração" onclick="post('/api/gamepad', {action:'test_rumble', motor:'stop'}, 'Vibração parada.')">
+                <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+                Parar
+              </button>
+            </div>
+
+            <!-- D-Pad selectors below controller (x360ce layout) -->
+            <div class="x360-dpad-box">
+              <div class="x360-row" data-btn="UP" onmouseenter="setCalloutHot('UP',true)" onmouseleave="setCalloutHot('UP',false)"><select data-src="UP" onchange="saveGamepadConfig()"></select><label>D-Pad Cima</label></div>
+              <div class="x360-row" data-btn="LEFT" onmouseenter="setCalloutHot('LEFT',true)" onmouseleave="setCalloutHot('LEFT',false)"><select data-src="LEFT" onchange="saveGamepadConfig()"></select><label>D-Pad Esquerda</label></div>
+              <div class="x360-row" data-btn="RIGHT" onmouseenter="setCalloutHot('RIGHT',true)" onmouseleave="setCalloutHot('RIGHT',false)"><select data-src="RIGHT" onchange="saveGamepadConfig()"></select><label>D-Pad Direita</label></div>
+              <div class="x360-row" data-btn="DOWN" onmouseenter="setCalloutHot('DOWN',true)" onmouseleave="setCalloutHot('DOWN',false)"><select data-src="DOWN" onchange="saveGamepadConfig()"></select><label>D-Pad Baixo</label></div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN -->
+          <div class="x360-col">
+            <div class="x360-head"><span id="gp-rt-num" class="x360-meter">0</span><span>Direita</span></div>
+            <div class="x360-row right" data-btn="RT" onmouseenter="setCalloutHot('RT',true)" onmouseleave="setCalloutHot('RT',false)">
+              <label>Gatilho (RT)</label>
+              <select id="map-trig-rt" onchange="saveGamepadConfig()"><option value="rt">Gatilho RT</option><option value="lt">Gatilho LT</option></select>
+            </div>
+            <div class="x360-row right" data-btn="RB" onmouseenter="setCalloutHot('RB',true)" onmouseleave="setCalloutHot('RB',false)"><label>Bumper (RB)</label><select data-src="RB" onchange="saveGamepadConfig()"></select></div>
+            <div class="x360-row right" data-btn="Y" onmouseenter="setCalloutHot('Y',true)" onmouseleave="setCalloutHot('Y',false)"><label>Botão Y</label><select data-src="Y" onchange="saveGamepadConfig()"></select></div>
+            <div class="x360-row right" data-btn="X" onmouseenter="setCalloutHot('X',true)" onmouseleave="setCalloutHot('X',false)"><label>Botão X</label><select data-src="X" onchange="saveGamepadConfig()"></select></div>
+            <div class="x360-row right" data-btn="B" onmouseenter="setCalloutHot('B',true)" onmouseleave="setCalloutHot('B',false)"><label>Botão B</label><select data-src="B" onchange="saveGamepadConfig()"></select></div>
+            <div class="x360-row right" data-btn="A" onmouseenter="setCalloutHot('A',true)" onmouseleave="setCalloutHot('A',false)"><label>Botão A</label><select data-src="A" onchange="saveGamepadConfig()"></select></div>
+
+            <div class="x360-meter" id="gp-rs-num" style="margin-top:6px">0.00 , 0.00</div>
+            <div class="x360-row right" data-btn="R3" onmouseenter="setCalloutHot('R3',true)" onmouseleave="setCalloutHot('R3',false)">
+              <label>Eixo X (Dir.)</label><select id="map-axis-rx" onchange="saveGamepadConfig()"></select>
+            </div>
+            <div class="x360-row right" data-btn="R3" onmouseenter="setCalloutHot('R3',true)" onmouseleave="setCalloutHot('R3',false)">
+              <label>Eixo Y (Dir.)</label><select id="map-axis-ry" onchange="saveGamepadConfig()"></select>
+            </div>
+            <div class="x360-row right" data-btn="R3" onmouseenter="setCalloutHot('R3',true)" onmouseleave="setCalloutHot('R3',false)">
+              <label>Botão R3</label><select data-src="R3" onchange="saveGamepadConfig()"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-footer">
+          <button class="btn sec" onclick="applyNintendoPreset()">Layout Nintendo</button>
+          <button class="btn sec" onclick="resetGamepadMap()">Restaurar padrão</button>
+          <button class="btn" onclick="saveGamepadConfig()">Salvar</button>
+        </div>
+      </div>
+
+      <div id="gp-sub-cal" class="gp-subpanel">
+        <div class="row-item">
+          <div class="row-meta">
+            <strong>Sensibilidade dos analógicos</strong>
+            <span>Ajuste a resposta dos dois analógicos no PC.</span>
+          </div>
+          <div class="actions">
+            <input id="gp-sens" type="range" min="0.5" max="2.0" step="0.05" value="1.0" oninput="document.getElementById('gp-sens-val').textContent=Number(this.value).toFixed(2)+'x'" onchange="saveGamepadConfig()" />
+            <span id="gp-sens-val" class="mono" style="min-width:44px;text-align:right">1.00x</span>
+          </div>
+        </div>
+        <div class="row-item">
+          <div class="row-meta">
+            <strong>Zona morta (anti-drift)</strong>
+            <span>Ignora pequenos desvios no centro dos analógicos.</span>
+          </div>
+          <div class="actions">
+            <input id="gp-dz" type="range" min="0" max="0.30" step="0.01" value="0.00" oninput="document.getElementById('gp-dz-val').textContent=Math.round(this.value*100)+'%'" onchange="saveGamepadConfig()" />
+            <span id="gp-dz-val" class="mono" style="min-width:44px;text-align:right">0%</span>
+          </div>
+        </div>
+        <div class="row-item">
+          <div class="row-meta">
+            <strong>Vibração e Gatilhos</strong>
+            <span>Force Feedback (rumble) enviado pelos jogos e disparo rápido dos gatilhos.</span>
+          </div>
+          <div class="actions" style="gap:16px">
+            <label class="chk-row"><input id="gp-rumble" type="checkbox" checked onchange="saveGamepadConfig()" /> Vibração</label>
+            <label class="chk-row"><input id="gp-hair" type="checkbox" onchange="saveGamepadConfig()" /> Hair-Trigger</label>
+          </div>
+        </div>
+        <div class="row-item">
+          <div class="row-meta">
+            <strong>Telemetria ao vivo</strong>
+            <span id="gp-live" class="mono">Sem entrada recebida</span>
+          </div>
+        </div>
+        <ul id="gp-players" class="list"></ul>
+      </div>
+    </section>
+
+    <section id="tab-screen" class="panel">
+      <h1>Tela</h1>
+      <p class="lead">Estenda a área de trabalho do Windows para o celular com toque direto na tela.</p>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>2ª Tela Estendida</strong>
+          <span id="scr-status" class="mono">Parado — toque em Iniciar 2ª Tela no celular.</span>
+        </div>
+        <div class="actions">
+          <button id="btn-scr-stop" class="btn sec" onclick="post('/api/screen', {action:'disconnect'}, '2ª tela desconectada.')">Desconectar 2ª Tela</button>
+        </div>
+      </div>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Qualidade e taxa de quadros</strong>
+          <span>Aplicado automaticamente ao iniciar a 2ª tela pelo celular.</span>
+        </div>
+        <div class="actions">
+          <select id="scr-fps" onchange="saveScreenConfig()">
+            <option value="15">15 FPS (Leve)</option>
+            <option value="20" selected>20 FPS</option>
+            <option value="30">30 FPS</option>
+          </select>
+          <select id="scr-qual" onchange="saveScreenConfig()">
+            <option value="light">Leve</option>
+            <option value="balanced" selected>Equilibrada</option>
+            <option value="high">Alta</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Posição dos monitores</strong>
+          <span>Arraste o celular para a esquerda, direita ou abaixo da tela principal no Windows.</span>
+        </div>
+        <div class="actions">
+          <button class="btn sec" onclick="post('/api/screen', {action:'display_settings'}, 'Configurações de Vídeo abertas.')">Vídeo do Windows</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    const SESSION = "__MULTIDOCK_SESSION__";
+    let toastTimer = null;
+
+    function notify(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+    }
+
+    function openTab(name, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function post(url, body, okMsg) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-MultiDock-Session': SESSION},
+        body: JSON.stringify(body || {})
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || 'Falha na operação.');
+        return null;
+      }
+      if (okMsg) notify(okMsg);
+      await refresh();
+      return data;
+    }
+
+    let qrLoaded = false;
+
+    async function loadQr() {
+      const box = document.getElementById('qr-box');
+      if (!box) return;
+      try {
+        const res = await fetch('/api/pair/qr');
+        const data = await res.json();
+        if (data.svg) {
+          box.innerHTML = data.svg;
+          const svg = box.querySelector('svg');
+          if (svg) { svg.style.width = '100%'; svg.style.height = '100%'; }
+          qrLoaded = true;
+        }
+      } catch (_) {}
+    }
+
+    async function switchTransport(mode) {
+      notify(mode === 'usb' ? 'Configurando túnel USB...' : 'Alternando para Wi-Fi...');
+      const host = document.getElementById('pair-host')?.value.trim() || '';
+      await post('/api/transport', {mode, host}, mode === 'usb' ? 'Modo USB ativo!' : 'Modo Wi-Fi ativo.');
+    }
+
+    async function pairNow() {
+      const host = document.getElementById('pair-host').value.trim();
+      const code = document.getElementById('pair-code').value.trim();
+      notify('Aguardando aprovação no celular...');
+      await post('/api/pair', {host, code}, 'Aparelho conectado.');
+    }
+
+    async function startAudio() {
+      const sel = document.getElementById('audio-dev').value;
+      const latency = document.getElementById('audio-latency').value;
+      const quality = document.getElementById('audio-quality').value;
+      const body = {action: 'start', latency, quality};
+      if (sel !== '') body.device_index = Number(sel);
+      await post('/api/audio', body, 'Transmissão de áudio iniciada.');
+    }
+
+    let forcePairPanel = false;
+
+    function showPairOther() {
+      forcePairPanel = !forcePairPanel;
+      document.getElementById('pair-section').style.display = forcePairPanel ? 'block' : 'none';
+      if (forcePairPanel) loadQr();
+    }
+
+    async function shareInternet(enable) {
+      if (enable) {
+        const r = await post('/api/network/proxy', {action: 'start'}, '');
+        if (r) await post('/api/network/proxy', {action: 'win_on'}, 'Internet do celular ativada no Windows.');
+      } else {
+        await post('/api/network/proxy', {action: 'win_off'}, '');
+        await post('/api/network/proxy', {action: 'stop'}, 'Internet restaurada para a rede normal.');
+      }
+    }
+
+    async function saveScreenConfig() {
+      const fps = Number(document.getElementById('scr-fps').value);
+      const quality = document.getElementById('scr-qual').value;
+      await post('/api/screen', {action: 'configure', fps, quality}, 'Preferências da 2ª tela salvas.');
+    }
+
+    async function refresh() {
+      const res = await fetch('/api/status');
+      const d = await res.json();
+      const connected = Boolean(d.connected);
+      const devName = (d.device && d.device.device) || 'Android';
+
+      const cs = document.getElementById('conn-state');
+      cs.textContent = connected ? (d.transport === 'usb' ? 'USB' : 'WI-FI') : 'OFF';
+      cs.className = 'status-text' + (connected ? ' on' : '');
+      document.getElementById('btn-usb')?.classList.toggle('on', d.transport === 'usb');
+      document.getElementById('btn-wifi')?.classList.toggle('on', d.transport !== 'usb');
+      document.getElementById('side-device').textContent = connected ? `${devName} · ${d.host}` : 'Sem aparelho';
+      document.getElementById('pair-section').style.display = (!connected || forcePairPanel) ? 'block' : 'none';
+      document.getElementById('overview-section').style.display = connected ? 'block' : 'none';
+      if (!connected && !qrLoaded) loadQr();
+      document.getElementById('home-title').textContent = connected ? devName : 'Conectar aparelho';
+
+      const hostInput = document.getElementById('pair-host');
+      if (!hostInput.value && d.host) hostInput.value = d.host;
+
+      const peersDiv = document.getElementById('found-peers');
+      peersDiv.innerHTML = '';
+      for (const p of (d.discovered_phones || [])) {
+        const b = document.createElement('button');
+        b.className = 'btn sec mono';
+        b.textContent = `${p.device} (${p.host})`;
+        b.onclick = () => { hostInput.value = p.host; };
+        peersDiv.appendChild(b);
+      }
+
+      const m = d.modules || {};
+      const net = m.network || {};
+      const wp = net.windows_proxy || {};
+      const netActive = Boolean(net.proxy_running && wp.enabled);
+      const transportName = {wifi: 'Wi-Fi', cellular: 'Dados móveis', ethernet: 'Cabo', none: 'Sem rede'}[net.transport] || 'Aguardando';
+      document.getElementById('ov-net').textContent = `Rede do celular: ${transportName}`;
+      document.getElementById('ov-net-state').textContent = netActive ? 'Ativo no PC' : (net.proxy_running ? 'Proxy ligado' : 'Parado');
+      document.getElementById('btn-net-on')?.classList.toggle('on', netActive);
+      document.getElementById('net-desc').textContent = netActive
+        ? `Ativo no Windows (${transportName} · ${wp.server || net.proxy_endpoint || ''})`
+        : `${transportName} · Desativado`;
+
+      const bt = m.bluetooth || {};
+      const connBt = (bt.connected || []).length;
+      document.getElementById('ov-bt-state').textContent = `${connBt} conectado${connBt === 1 ? '' : 's'}`;
+      const btList = document.getElementById('bt-list');
+      btList.innerHTML = '';
+      const showUnnamed = Boolean(document.getElementById('bt-show-unnamed')?.checked);
+      const sortedBt = [...(bt.discovered || [])]
+        .filter(d => showUnnamed || (d.name && d.name !== 'Unknown') || (bt.connected || []).includes(d.address))
+        .sort((a, b) => {
+          const aNamed = a.name && a.name !== 'Unknown' ? 1 : 0;
+          const bNamed = b.name && b.name !== 'Unknown' ? 1 : 0;
+          if (bNamed !== aNamed) return bNamed - aNamed;
+          return (b.rssi ?? -999) - (a.rssi ?? -999);
+        });
+      for (const dev of sortedBt) {
+        const li = document.createElement('li');
+        const info = document.createElement('div');
+        info.innerHTML = `<strong>${dev.name}</strong><small>${dev.address}  ${dev.rssi ?? '?'} dBm</small>`;
+        const isConn = (bt.connected || []).includes(dev.address);
+        const btn = document.createElement('button');
+        btn.className = 'btn ' + (isConn ? 'sec' : '');
+        btn.textContent = isConn ? 'Desconectar' : 'Conectar';
+        btn.onclick = () => post('/api/bluetooth/connect', {address: dev.address, disconnect: isConn}, isConn ? 'Desconectado.' : 'Conectando...');
+        li.append(info, btn);
+        btList.appendChild(li);
+      }
+
+      const aud = m.audio || {};
+      const audText = aud.streaming ? 'Transmitindo' : (aud.sink_running ? 'Em espera' : 'Parado');
+      document.getElementById('audio-status').textContent = audText;
+      document.getElementById('ov-audio-state').textContent = audText;
+      document.getElementById('btn-aud-on')?.classList.toggle('on', Boolean(aud.streaming));
+      const audioSel = document.getElementById('audio-dev');
+      if (audioSel && audioSel.options.length <= 1 && Array.isArray(aud.devices)) {
+        for (const dev of aud.devices) {
+          const opt = document.createElement('option');
+          opt.value = String(dev.index);
+          opt.textContent = dev.name + (dev.default ? ' (Padrão)' : '');
+          audioSel.appendChild(opt);
+        }
+      }
+
+      const inp = m.input || {};
+      document.getElementById('input-status').textContent = inp.enabled !== false ? `Ativo (${inp.events_received || 0} eventos)` : 'Pausado';
+      document.getElementById('btn-inp-on')?.classList.toggle('on', inp.enabled !== false);
+
+      const gp = m.gamepad || {};
+      const players = Array.isArray(gp.players) ? gp.players : [];
+      document.getElementById('gp-state').textContent = gp.active
+        ? `Ativo (${players.length || 1}/${gp.max_players || 4} · ${gp.events_received} ev)`
+        : 'Inativo';
+      document.getElementById('ov-gp-state').textContent = gp.active ? `Ativo (${players.length || 1}P)` : 'Inativo';
+      document.getElementById('btn-gp-on')?.classList.toggle('on', Boolean(gp.active));
+      if (gp.driver_error) {
+        document.getElementById('gp-desc').textContent = gp.driver_error;
+      } else if (players.length > 0) {
+        document.getElementById('gp-desc').textContent = players.map(p => `P${p.slot}: ${p.name}`).join(' · ');
+      } else if (gp.controller_name) {
+        document.getElementById('gp-desc').textContent = `Controle: ${gp.controller_name}`;
+      }
+      for (let i = 1; i <= 4; i++) {
+        const dot = document.getElementById(`gp-dot-${i}`);
+        if (dot) dot.classList.toggle('on', players.some(p => p.slot === i));
+      }
+      const activePlayer = players.find(p => p.slot === selectedGpSlot) || players[0];
+      const liveState = activePlayer ? activePlayer.state : gp.state;
+      if (liveState && (gp.events_received > 0 || activePlayer)) {
+        document.getElementById('gp-live').textContent =
+          `L(${liveState.lx}, ${liveState.ly})  R(${liveState.rx}, ${liveState.ry})  LT:${liveState.lt}  RT:${liveState.rt}`;
+        updateControllerDiagram(liveState);
+      }
+      const gpList = document.getElementById('gp-players');
+      if (gpList) {
+        gpList.innerHTML = players.map(p => `
+          <li>
+            <div><strong>Jogador ${p.slot} — ${p.name}</strong><small>L(${p.state.lx}, ${p.state.ly}) R(${p.state.rx}, ${p.state.ry}) LT:${p.state.lt} RT:${p.state.rt}</small></div>
+            <span class="mono">${p.events} ev</span>
+          </li>
+        `).join('');
+      }
+      if (gp.config && !window._gpConfigLoaded) {
+        window._gpConfigLoaded = true;
+        renderGamepadConfig(gp.config);
+      }
+
+      const scr = m.screen || {};
+      const scrSummary = scr.running ? `Ativo · Monitor ${(scr.monitor_index ?? 0) + 1} · ${scr.fps} FPS` : 'Parado';
+      document.getElementById('ov-scr-state').textContent = scrSummary;
+      document.getElementById('scr-status').textContent = scr.running
+        ? scrSummary
+        : 'Parado — toque em Iniciar 2ª Tela no celular.';
+      document.getElementById('btn-scr-stop')?.classList.toggle('on', Boolean(scr.running));
+      if (!window._scrConfigLoaded && scr.fps) {
+        window._scrConfigLoaded = true;
+        const fpsSel = document.getElementById('scr-fps');
+        const qSel = document.getElementById('scr-qual');
+        if (fpsSel) fpsSel.value = String(scr.fps);
+        if (qSel && scr.quality) qSel.value = scr.quality;
+      }
+    }
+
+    const BTN_LABELS = {
+      A:'A', B:'B', X:'X', Y:'Y', LB:'LB', RB:'RB', BACK:'Back', START:'Start',
+      L3:'L3', R3:'R3', UP:'D-Pad ↑', DOWN:'D-Pad ↓', LEFT:'D-Pad ←', RIGHT:'D-Pad →', GUIDE:'Guide'
+    };
+    const AXIS_OPTIONS = [
+      ['lx', 'Eixo Esq. X'], ['-lx', 'Inv. Esq. X'], ['ly', 'Eixo Esq. Y'], ['-ly', 'Inv. Esq. Y'],
+      ['rx', 'Eixo Dir. X'], ['-rx', 'Inv. Dir. X'], ['ry', 'Eixo Dir. Y'], ['-ry', 'Inv. Dir. Y']
+    ];
+    const BTN_BITS = {
+      A:1<<0, B:1<<1, X:1<<2, Y:1<<3, LB:1<<4, RB:1<<5, BACK:1<<6, START:1<<7,
+      L3:1<<8, R3:1<<9, UP:1<<10, DOWN:1<<11, LEFT:1<<12, RIGHT:1<<13, GUIDE:1<<14
+    };
+    let selectedGpSlot = 1;
+
+    function selectGpSlot(slot, btn) {
+      selectedGpSlot = slot;
+      document.querySelectorAll('.gp-tab[data-slot]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      refresh();
+    }
+
+    function openGpSub(id, btn) {
+      document.querySelectorAll('.gp-subpanel').forEach(p => p.classList.remove('active'));
+      document.getElementById('gp-sub-' + id).classList.add('active');
+      document.getElementById('gp-sub-btn-map').classList.toggle('active', id === 'map');
+      document.getElementById('gp-sub-btn-cal').classList.toggle('active', id === 'cal');
+    }
+
+    function setCalloutHot(btn, isHot) {
+      document.querySelectorAll(`[data-btn="${btn}"]`).forEach(el => el.classList.toggle('hot', isHot));
+    }
+
+    function updateControllerDiagram(s) {
+      const ls = document.getElementById('svg-ls-knob');
+      const rs = document.getElementById('svg-rs-knob');
+      if (ls) { ls.setAttribute('cx', (94 + (s.lx || 0) * 9).toFixed(1)); ls.setAttribute('cy', (154 - (s.ly || 0) * 9).toFixed(1)); }
+      if (rs) { rs.setAttribute('cx', (226 + (s.rx || 0) * 9).toFixed(1)); rs.setAttribute('cy', (214 - (s.ry || 0) * 9).toFixed(1)); }
+      const ltVal = Math.round((s.lt || 0) * 255);
+      const rtVal = Math.round((s.rt || 0) * 255);
+      const ltNum = document.getElementById('gp-lt-num');
+      const rtNum = document.getElementById('gp-rt-num');
+      const lsNum = document.getElementById('gp-ls-num');
+      const rsNum = document.getElementById('gp-rs-num');
+      if (ltNum) ltNum.textContent = String(ltVal);
+      if (rtNum) rtNum.textContent = String(rtVal);
+      if (lsNum) lsNum.textContent = `${Number(s.lx || 0).toFixed(2)} , ${Number(s.ly || 0).toFixed(2)}`;
+      if (rsNum) rsNum.textContent = `${Number(s.rx || 0).toFixed(2)} , ${Number(s.ry || 0).toFixed(2)}`;
+      document.getElementById('svg-lt-btn')?.classList.toggle('hot', ltVal > 20);
+      document.getElementById('svg-rt-btn')?.classList.toggle('hot', rtVal > 20);
+      const mask = s.buttons || 0;
+      for (const [name, bit] of Object.entries(BTN_BITS)) {
+        const pressed = Boolean(mask & bit);
+        document.querySelectorAll(`.pad-btn[data-btn="${name}"], .x360-row[data-btn="${name}"]`).forEach(el => {
+          el.classList.toggle('hot', pressed);
+        });
+      }
+    }
+
+    function renderGamepadConfig(cfg) {
+      const sens = document.getElementById('gp-sens');
+      const dz = document.getElementById('gp-dz');
+      if (sens) { sens.value = cfg.sensitivity; document.getElementById('gp-sens-val').textContent = Number(cfg.sensitivity).toFixed(2) + 'x'; }
+      if (dz) { dz.value = cfg.deadzone; document.getElementById('gp-dz-val').textContent = Math.round(cfg.deadzone * 100) + '%'; }
+      document.getElementById('gp-rumble').checked = Boolean(cfg.rumble_enabled);
+      document.getElementById('gp-hair').checked = Boolean(cfg.hair_trigger);
+
+      const list = cfg.buttons_list || Object.keys(BTN_LABELS);
+      const bmap = cfg.button_map || {};
+      document.querySelectorAll('#gp-sub-map select[data-src]').forEach(sel => {
+        const src = sel.dataset.src;
+        const cur = bmap[src] || src;
+        sel.innerHTML = list.map(dst => `<option value="${dst}" ${dst === cur ? 'selected' : ''}>${BTN_LABELS[dst] || dst}</option>`).join('');
+      });
+
+      const amap = cfg.axis_map || { lx:'lx', ly:'ly', rx:'rx', ry:'ry' };
+      ['lx', 'ly', 'rx', 'ry'].forEach(k => {
+        const sel = document.getElementById('map-axis-' + k);
+        if (!sel) return;
+        const cur = amap[k] || k;
+        sel.innerHTML = AXIS_OPTIONS.map(([val, lbl]) => `<option value="${val}" ${val === cur ? 'selected' : ''}>${lbl}</option>`).join('');
+      });
+
+      const tmap = cfg.trigger_map || { lt:'lt', rt:'rt' };
+      const tLt = document.getElementById('map-trig-lt');
+      const tRt = document.getElementById('map-trig-rt');
+      if (tLt) tLt.value = tmap.lt || 'lt';
+      if (tRt) tRt.value = tmap.rt || 'rt';
+    }
+
+    async function saveGamepadConfig() {
+      const button_map = {};
+      document.querySelectorAll('#gp-sub-map select[data-src]').forEach(sel => {
+        button_map[sel.dataset.src] = sel.value;
+      });
+      const axis_map = {
+        lx: document.getElementById('map-axis-lx')?.value || 'lx',
+        ly: document.getElementById('map-axis-ly')?.value || 'ly',
+        rx: document.getElementById('map-axis-rx')?.value || 'rx',
+        ry: document.getElementById('map-axis-ry')?.value || 'ry',
+      };
+      const trigger_map = {
+        lt: document.getElementById('map-trig-lt')?.value || 'lt',
+        rt: document.getElementById('map-trig-rt')?.value || 'rt',
+      };
+      await post('/api/gamepad', {
+        action: 'configure',
+        sensitivity: Number(document.getElementById('gp-sens').value),
+        deadzone: Number(document.getElementById('gp-dz').value),
+        rumble_enabled: document.getElementById('gp-rumble').checked,
+        hair_trigger: document.getElementById('gp-hair').checked,
+        button_map,
+        axis_map,
+        trigger_map,
+      }, 'Configuração do gamepad salva.');
+    }
+
+    async function applyNintendoPreset() {
+      const sel = (k) => document.querySelector(`#gp-sub-map select[data-src="${k}"]`);
+      if (sel('A')) sel('A').value = 'B';
+      if (sel('B')) sel('B').value = 'A';
+      if (sel('X')) sel('X').value = 'Y';
+      if (sel('Y')) sel('Y').value = 'X';
+      await saveGamepadConfig();
+    }
+
+    async function resetGamepadMap() {
+      await post('/api/gamepad', { action: 'reset_map' }, 'Mapeamento restaurado para o padrão Xbox.');
+      window._gpConfigLoaded = false;
+      refresh();
+    }
+
+    document.addEventListener('contextmenu', (e) => {
+      if (!e.target.closest('input, textarea')) e.preventDefault();
+    });
+
+    refresh();
+    setInterval(refresh, 3000);
+    // Smooth live gamepad diagram polling (150ms) only while Gamepad tab is visible
+    setInterval(() => {
+      if (document.getElementById('tab-gamepad')?.classList.contains('active')) refresh();
+    }, 150);
+  </script>
+</body>
+</html>

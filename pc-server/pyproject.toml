@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multidock-pc"
+version = "1.0.0"
+description = "Transform an Android phone into a modular PC connectivity & peripheral hub."
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "aiohttp>=3.9,<4.0",
+    "qrcode>=7.4",
+    "pywebview>=5.0; sys_platform == 'win32'",
+    "pystray>=0.19; sys_platform == 'win32'",
+    "Pillow>=10.0",
+]
+
+[project.optional-dependencies]
+audio = [
+    "pyaudiowpatch>=0.2.12; sys_platform == 'win32'",
+    "numpy>=1.26",
+]
+gamepad = [
+    "vgamepad>=0.2.0; sys_platform == 'win32'",
+]
+screen = [
+    "mss>=9.0",
+    "Pillow>=10.0",
+]
+all = [
+    "pyaudiowpatch>=0.2.12; sys_platform == 'win32'",
+    "numpy>=1.26",
+    "vgamepad>=0.2.0; sys_platform == 'win32'",
+    "mss>=9.0",
+    "Pillow>=10.0",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+
+[project.scripts]
+multidock-pc = "multidock_pc.main:cli_main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["multidock_pc*"]
+
+[tool.setuptools.package-data]
+multidock_pc = ["web/*.html", "web/*.png", "web/*.ico", "web/fonts/*.ttf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
