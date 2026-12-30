@@ -80,7 +80,7 @@ class MultiDockClient:
         try:
             self._ws = await self._session.ws_connect(
                 url,
-                max_msg_size=MAX_MESSAGE_BYTES,
+                max_msg_size=4 * 1024 * 1024,  # Allows H.264 keyframes; JSON envelopes stay capped at 64 KiB
                 heartbeat=20.0,
                 timeout=aiohttp.ClientWSTimeout(ws_close=self.request_timeout),
             )
@@ -109,7 +109,7 @@ class MultiDockClient:
         try:
             self._ws = await self._session.ws_connect(
                 url,
-                max_msg_size=MAX_MESSAGE_BYTES,
+                max_msg_size=4 * 1024 * 1024,  # Allows H.264 keyframes; JSON envelopes stay capped at 64 KiB
                 heartbeat=20.0,
                 timeout=aiohttp.ClientWSTimeout(ws_close=self.request_timeout),
             )

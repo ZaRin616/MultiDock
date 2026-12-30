@@ -6,9 +6,10 @@ MultiDock includes or depends on the following open-source projects and fonts. W
 - **Barlow** (SemiBold, Bold) — SIL Open Font License 1.1 (OFL-1.1) — Jeremy Tribby
 - **IBM Plex Sans** (Regular, Medium) — SIL Open Font License 1.1 (OFL-1.1) — IBM Corp.
 
-## Windows Drivers (Bundled by Installer)
+## Windows Drivers & Tools (Bundled by Installer)
 - **ViGEmBus** — BSD 3-Clause License — Benjamin Höglinger-Stelzer (Nefarius Software Solutions)
 - **Virtual Display Driver (VDD)** — MIT License — VirtualDrivers / MikeTheTech
+- **Android SDK Platform-Tools (`adb`)** — Apache License 2.0 — Google LLC
 
 ## Python / Desktop Dependencies
 - **aiohttp** — Apache License 2.0

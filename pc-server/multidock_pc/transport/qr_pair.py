@@ -71,12 +71,18 @@ class QrPairingServer:
         self._expires_at: float = 0.0
         self._runner: web.AppRunner | None = None
         self._bound_port: int = port
+        self.generation: int = 0
 
     @property
     def bound_port(self) -> int:
         return self._bound_port
 
-    async def start_session(self, *, pc_ip: str | None = None) -> dict[str, Any]:
+    def _rotate_secret(self) -> None:
+        self._secret = generate_token(24)
+        self._expires_at = time.monotonic() + self.ttl_seconds
+        self.generation += 1
+
+    async def start_session(self, *, pc_ip: str | None = None, force: bool = True) -> dict[str, Any]:
         if self._runner is None:
             app = web.Application()
             app.router.add_post("/complete", self._handle_complete)
@@ -86,8 +92,8 @@ class QrPairingServer:
             await site.start()
             self._bound_port = site._server.sockets[0].getsockname()[1]
 
-        self._secret = generate_token(24)
-        self._expires_at = time.monotonic() + self.ttl_seconds
+        if force or not self._secret or time.monotonic() >= self._expires_at:
+            self._rotate_secret()
         lan_ip = pc_ip or detect_lan_ip()
         uri = "multidock://pair?" + urlencode(
             {"pc_ip": lan_ip, "pair_port": self._bound_port, "secret": self._secret}
@@ -95,7 +101,8 @@ class QrPairingServer:
         return {
             "uri": uri,
             "svg": render_qr_svg(uri),
-            "expires_in": int(self.ttl_seconds),
+            "expires_in": max(1, int(self._expires_at - time.monotonic())),
+            "generation": self.generation,
             "pc_ip": lan_ip,
         }
 
@@ -108,8 +115,8 @@ class QrPairingServer:
 
     async def _handle_complete(self, request: web.Request) -> web.Response:
         if not self._secret or time.monotonic() > self._expires_at:
-            self._secret = ""
-            return web.json_response({"error": "QR Code expirado. Gere um novo no PC."}, status=403)
+            self._rotate_secret()
+            return web.json_response({"error": "QR renovado no PC. Escaneie novamente."}, status=403)
         try:
             body: dict[str, Any] = await request.json()
         except Exception:
@@ -117,7 +124,8 @@ class QrPairingServer:
 
         provided = str(body.get("secret", ""))
         if not provided or not constant_time_equals(provided, self._secret):
-            return web.json_response({"error": "Código QR inválido."}, status=403)
+            self.generation += 1
+            return web.json_response({"error": "QR atualizado no PC. Escaneie novamente."}, status=403)
 
         try:
             token = validate_token(str(body.get("token", "")))
@@ -137,6 +145,7 @@ class QrPairingServer:
             info = await self.on_complete(phone_ip, phone_port, token)
         except Exception as exc:
             log.warning("QR pairing connect failed for %s: %s", phone_ip, exc)
+            self._rotate_secret()
             return web.json_response({"error": str(exc)}, status=502)
 
         asyncio.create_task(self.stop())

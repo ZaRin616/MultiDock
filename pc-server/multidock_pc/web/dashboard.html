@@ -106,11 +106,11 @@
     .status-text.on { color: #16a34a; }
     .nav-btn {
       background: transparent;
-      border: none;
+      border: 1px solid transparent;
       color: var(--rail-muted);
       text-align: left;
-      padding: 9px 11px;
-      border-radius: 6px;
+      padding: 10px 12px;
+      border-radius: 7px;
       cursor: pointer;
       font-family: var(--display);
       font-size: 14.5px;
@@ -119,38 +119,42 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      transition: background 0.12s, color 0.12s, transform 0.08s;
     }
     .nav-btn:hover { background: var(--rail-hover); color: var(--rail-ink); }
+    .nav-btn:active { transform: scale(0.985); }
     .nav-btn.active {
       background: var(--accent);
       color: #ffffff;
     }
-    .nav-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .nav-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.9; }
     .device-foot {
       margin-top: auto;
-      padding: 12px 8px 2px;
-      border-top: 1px solid var(--rail-line);
-      font-family: var(--mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 11px;
-      color: var(--rail-muted);
+      padding: 11px 12px;
+      background: #f5f6f9;
+      border: 1px solid var(--rail-line);
+      border-radius: 7px;
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--rail-ink);
     }
     main {
       flex: 1;
       background: var(--paper);
-      padding: 32px 44px;
-      max-width: 880px;
+      padding: 28px 38px;
+      max-width: 960px;
     }
     h1 {
       font-family: var(--display);
-      font-size: 23px;
+      font-size: 24px;
       font-weight: 700;
-      margin: 0 0 4px;
+      margin: 0 0 6px;
       letter-spacing: -0.01em;
     }
     .lead {
       color: var(--muted);
-      margin: 0 0 24px;
+      margin: 0 0 22px;
       font-size: 13px;
     }
     .panel { display: none; }
@@ -158,44 +162,107 @@
     .section-title {
       font-family: var(--mono);
       font-size: 10.5px;
-      font-weight: 500;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
       color: var(--muted);
-      margin: 26px 0 8px;
+      margin: 22px 0 10px;
     }
     .row-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 20px;
-      padding: 14px 0;
-      border-top: 1px solid var(--line);
+      padding: 15px 18px;
+      margin-bottom: 10px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      transition: border-color 0.14s;
     }
-    .row-item:last-child { border-bottom: 1px solid var(--line); }
-    .row-meta strong { display: block; font-family: var(--display); font-size: 14.5px; font-weight: 600; letter-spacing: 0.005em; }
+    .row-item:hover { border-color: #2a354d; }
+    .row-meta strong { display: block; font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: 0.005em; }
     .row-meta span { color: var(--muted); font-size: 12.5px; }
+    .hub-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .hub-tile {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--ink);
+      transition: border-color 0.14s, transform 0.08s;
+    }
+    .hub-tile:hover { border-color: var(--accent); }
+    .hub-tile:active { transform: scale(0.985); }
+    .hub-tile.active { border-color: var(--accent); }
+    .hub-tile-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .hub-ico {
+      width: 36px;
+      height: 36px;
+      border-radius: 7px;
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .hub-tile:hover .hub-ico, .hub-tile.active .hub-ico {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .hub-ico svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+    .hub-tile strong {
+      display: block;
+      font-family: var(--display);
+      font-size: 15.5px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .hub-tile-state {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .hub-tile.active .hub-tile-state { color: #ffffff; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex-shrink: 0; }
     .btn {
-      background: var(--surface);
+      background: var(--canvas);
       color: #ffffff;
       border: 1px solid #263044;
-      border-radius: 5px;
-      padding: 7px 14px;
+      border-radius: 6px;
+      padding: 8px 14px;
       font-family: var(--display);
       font-size: 13.5px;
       font-weight: 600;
       letter-spacing: 0.01em;
       cursor: pointer;
-      transition: background 0.12s, border-color 0.12s;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
     }
+    .btn:active { transform: scale(0.985); }
     .btn:hover, .btn:active, .btn.on {
       background: var(--accent);
       border-color: var(--accent);
       color: #ffffff;
     }
     .btn.sec {
-      background: var(--surface);
+      background: var(--canvas);
       color: #ffffff;
       border: 1px solid var(--line);
     }
@@ -436,6 +503,57 @@
       height: 15px;
       cursor: pointer;
     }
+    .mirror-stage {
+      margin-top: 12px;
+      background: #000000;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 480px;
+      position: relative;
+    }
+    .mirror-stage.live { display: flex; }
+    .mirror-stage.fs, .mirror-stage:fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      width: 100vw;
+      height: 100vh;
+      max-height: none;
+      aspect-ratio: auto;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+    }
+    .mirror-fs-exit {
+      display: none;
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 10000;
+      background: rgba(7, 10, 19, 0.72);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 5px;
+      padding: 6px 12px;
+      font-family: var(--display);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mirror-stage.fs .mirror-fs-exit { display: block; }
+    .mirror-fs-exit:hover { background: var(--accent); border-color: var(--accent); }
+    #mirror-canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
     #toast {
       position: fixed;
       right: 24px;
@@ -489,13 +607,12 @@
   <main>
     <section id="tab-home" class="panel active">
       <h1 id="home-title">Conectar aparelho</h1>
-      <p class="lead" id="home-sub">Central local para compartilhar rede, áudio, mouse, teclado e gamepad.</p>
+      <p class="lead" id="home-sub">Conexão local com seu celular.</p>
 
-      <div class="section-title">Meio de conexão</div>
+      <div class="section-title">Conexão</div>
       <div class="row-item">
         <div class="row-meta">
           <strong>Cabo USB ou Wi-Fi</strong>
-          <span id="transport-desc">No cabo USB, Tela e Áudio rodam juntos sem interferência no Bluetooth.</span>
         </div>
         <div class="actions">
           <button id="btn-usb" class="btn" onclick="switchTransport('usb')">Conectar via USB</button>
@@ -504,13 +621,13 @@
       </div>
 
       <div id="pair-section">
-        <div class="section-title">Pareamento rápido por QR Code</div>
+        <div class="section-title">Parear por QR Code</div>
         <div class="row-item">
           <div class="row-meta">
             <strong>Escanear com o celular</strong>
-            <span>No app MultiDock, toque em Escanear QR Code do PC. Válido por 2 minutos.</span>
+            <span>No app MultiDock, toque em Escanear QR Code.</span>
             <div style="margin-top:10px">
-              <button class="btn sec" onclick="loadQr()">Atualizar QR Code</button>
+              <button class="btn sec" onclick="loadQr(true)">Novo QR Code</button>
             </div>
           </div>
           <div id="qr-box" style="width:168px;height:168px;background:#fff;border:1px solid var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;padding:8px;flex-shrink:0">
@@ -518,11 +635,10 @@
           </div>
         </div>
 
-        <div class="section-title">Ou parear por código de 6 dígitos</div>
+        <div class="section-title">Ou por código</div>
         <div class="row-item">
           <div class="row-meta">
-            <strong>Código manual</strong>
-            <span>No app do celular, toque em Gerar código e informe abaixo.</span>
+            <strong>Código de 6 dígitos</strong>
           </div>
           <div class="actions">
             <input id="pair-host" type="text" placeholder="IP do celular" style="width:138px" class="mono" />
@@ -535,49 +651,65 @@
 
       <div id="overview-section" style="display:none">
         <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
-          <span>Resumo do aparelho</span>
-          <button class="btn sec" style="padding:4px 10px;font-size:12px" onclick="showPairOther()">Trocar aparelho</button>
+          <span>Módulos</span>
+          <button class="btn sec" style="padding:5px 10px;font-size:12px" onclick="showPairOther()">Trocar aparelho</button>
         </div>
-        <div class="row-item">
-          <div class="row-meta"><strong>Internet</strong><span id="ov-net">—</span></div>
-          <span id="ov-net-state" class="mono">Parado</span>
-        </div>
-        <div class="row-item">
-          <div class="row-meta"><strong>Áudio do PC</strong><span id="ov-audio">Receptor de áudio no celular</span></div>
-          <span id="ov-audio-state" class="mono">Parado</span>
-        </div>
-        <div class="row-item">
-          <div class="row-meta"><strong>Bluetooth</strong><span id="ov-bt">Ponte BLE do celular</span></div>
-          <span id="ov-bt-state" class="mono">0 conectados</span>
-        </div>
-        <div class="row-item">
-          <div class="row-meta"><strong>Gamepad Xbox 360</strong><span id="ov-gp">Emulador XInput no Windows</span></div>
-          <span id="ov-gp-state" class="mono">Inativo</span>
-        </div>
-        <div class="row-item">
-          <div class="row-meta"><strong>2ª Tela Estendida</strong><span id="ov-scr">Monitor estendido no celular</span></div>
-          <span id="ov-scr-state" class="mono">Parado</span>
+        <div class="hub-grid">
+          <button id="tile-screen" class="hub-tile" onclick="openTabByName('screen')">
+            <div class="hub-tile-top">
+              <span class="hub-ico"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+            </div>
+            <div><strong>Tela &amp; Modo Jogo</strong><span id="ov-scr-state" class="hub-tile-state">Parado</span></div>
+          </button>
+          <button id="tile-gamepad" class="hub-tile" onclick="openTabByName('gamepad')">
+            <div class="hub-tile-top">
+              <span class="hub-ico"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/><path d="M6 12h4M8 10v4M15 11h.01M17 13h.01"/></svg></span>
+            </div>
+            <div><strong>Gamepad</strong><span id="ov-gp-state" class="hub-tile-state">Inativo</span></div>
+          </button>
+          <button id="tile-audio" class="hub-tile" onclick="openTabByName('audio')">
+            <div class="hub-tile-top">
+              <span class="hub-ico"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg></span>
+            </div>
+            <div><strong>Áudio</strong><span id="ov-audio-state" class="hub-tile-state">Parado</span></div>
+          </button>
+          <button id="tile-network" class="hub-tile" onclick="openTabByName('network')">
+            <div class="hub-tile-top">
+              <span class="hub-ico"><svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 20h.01"/></svg></span>
+            </div>
+            <div><strong>Internet</strong><span id="ov-net-state" class="hub-tile-state">Parado</span><span id="ov-net" style="display:none">—</span></div>
+          </button>
+          <button id="tile-bluetooth" class="hub-tile" onclick="openTabByName('bluetooth')">
+            <div class="hub-tile-top">
+              <span class="hub-ico"><svg viewBox="0 0 24 24"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg></span>
+            </div>
+            <div><strong>Bluetooth</strong><span id="ov-bt-state" class="hub-tile-state">0 conectados</span></div>
+          </button>
+          <button id="tile-input" class="hub-tile" onclick="openTabByName('input')">
+            <div class="hub-tile-top">
+              <span class="hub-ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg></span>
+            </div>
+            <div><strong>Mouse e Teclado</strong><span id="ov-inp-state" class="hub-tile-state">Ativo</span></div>
+          </button>
         </div>
       </div>
     </section>
 
     <section id="tab-network" class="panel">
       <h1>Internet</h1>
-      <p class="lead">Roteie a conexão Wi-Fi ou móvel do celular para este PC em um clique.</p>
       <div class="row-item">
         <div class="row-meta">
           <strong>Compartilhar internet no PC</strong>
           <span id="net-desc">Aguardando status da rede.</span>
         </div>
         <div class="actions">
-          <button id="btn-net-on" class="btn" onclick="shareInternet(true)">Ativar internet no PC</button>
+          <button id="btn-net-on" class="btn" onclick="shareInternet(true)">Ativar</button>
           <button class="btn sec" onclick="shareInternet(false)">Desativar</button>
         </div>
       </div>
       <div class="row-item">
         <div class="row-meta">
-          <strong>Vínculo USB (RNDIS)</strong>
-          <span>Abre a configuração nativa de placa de rede USB no celular (sem proxy).</span>
+          <strong>Vínculo USB</strong>
         </div>
         <div class="actions">
           <button class="btn sec" onclick="post('/api/network/tethering', {}, 'Configuração USB aberta no celular.')">Abrir no celular</button>
@@ -587,15 +719,13 @@
 
     <section id="tab-bluetooth" class="panel">
       <h1>Bluetooth</h1>
-      <p class="lead">Busque e pareie periféricos Bluetooth usando o rádio do celular.</p>
       <div class="row-item">
         <div class="row-meta">
-          <strong>Varredura BLE</strong>
-          <span>Exibe dispositivos identificados próximos ao celular.</span>
+          <strong>Dispositivos próximos</strong>
         </div>
         <div class="actions">
           <label class="chk-row"><input id="bt-show-unnamed" type="checkbox" onchange="refresh()" /> Mostrar sem nome</label>
-          <button class="btn" onclick="post('/api/bluetooth/scan', {duration_ms: 5000}, 'Buscando dispositivos por 5 segundos...')">Buscar dispositivos</button>
+          <button class="btn" onclick="post('/api/bluetooth/scan', {duration_ms: 5000}, 'Buscando dispositivos...')">Buscar</button>
         </div>
       </div>
       <ul id="bt-list" class="list"></ul>
@@ -603,11 +733,9 @@
 
     <section id="tab-audio" class="panel">
       <h1>Áudio</h1>
-      <p class="lead">Envie o som do Windows via UDP de baixa latência para o celular ou fone Bluetooth.</p>
       <div class="row-item">
         <div class="row-meta">
-          <strong>Fonte de áudio</strong>
-          <span>Para silenciar as caixas do PC, selecione Virtual Speakers ou Digital Output no Windows.</span>
+          <strong>Saída de som</strong>
         </div>
         <select id="audio-dev" style="min-width:230px">
           <option value="">Saída padrão do Windows</option>
@@ -615,25 +743,23 @@
       </div>
       <div class="row-item">
         <div class="row-meta">
-          <strong>Buffer de latência</strong>
-          <span>Equilibre tempo de resposta e estabilidade no Wi-Fi.</span>
+          <strong>Latência</strong>
         </div>
         <select id="audio-latency">
-          <option value="ultra">Ultra baixa (25 ms)</option>
-          <option value="balanced" selected>Equilibrada (55 ms)</option>
-          <option value="stable">Estável (110 ms)</option>
+          <option value="ultra">Ultra baixa</option>
+          <option value="balanced" selected>Equilibrada</option>
+          <option value="stable">Estável</option>
         </select>
       </div>
       <div class="row-item">
         <div class="row-meta">
-          <strong>Compressão</strong>
-          <span>μ-law reduz o tráfego pela metade mantendo 48 kHz nativo.</span>
+          <strong>Qualidade</strong>
         </div>
         <select id="audio-quality">
-          <option value="light">Mono leve (μ-law)</option>
-          <option value="balanced" selected>Estéreo μ-law</option>
-          <option value="high">Mono PCM sem compressão</option>
-          <option value="max">Estéreo PCM 48 kHz</option>
+          <option value="light">Leve (Mono)</option>
+          <option value="balanced" selected>Equilibrada (Estéreo)</option>
+          <option value="high">Alta (Mono)</option>
+          <option value="max">Máxima (Estéreo)</option>
         </select>
       </div>
       <div class="row-item">
@@ -642,7 +768,7 @@
           <span id="audio-status" class="mono">Parado</span>
         </div>
         <div class="actions">
-          <button id="btn-aud-on" class="btn" onclick="startAudio()">Transmitir som</button>
+          <button id="btn-aud-on" class="btn" onclick="startAudio()">Transmitir</button>
           <button class="btn sec" onclick="post('/api/audio', {action:'stop'}, 'Transmissão encerrada.')">Parar</button>
         </div>
       </div>
@@ -650,10 +776,9 @@
 
     <section id="tab-input" class="panel">
       <h1>Mouse e Teclado</h1>
-      <p class="lead">Controle o cursor, rolagem e digitação do Windows pelas abas Mouse e Teclado do celular.</p>
       <div class="row-item">
         <div class="row-meta">
-          <strong>Receber entrada do celular</strong>
+          <strong>Controle pelo celular</strong>
           <span id="input-status" class="mono">Ativo</span>
         </div>
         <div class="actions">
@@ -665,11 +790,10 @@
 
     <section id="tab-gamepad" class="panel">
       <h1>Gamepad</h1>
-      <p class="lead">Emule até 4 controles Xbox 360 simultâneos no Windows com mapeamento completo de botões, gatilhos, eixos e vibração.</p>
       <div class="row-item">
         <div class="row-meta">
-          <strong>Controles virtuais Xbox 360</strong>
-          <span id="gp-desc">Aguardando ativação ou comando do controle.</span>
+          <strong>Controles Xbox 360</strong>
+          <span id="gp-desc">Aguardando controle.</span>
         </div>
         <div class="actions">
           <span id="gp-state" class="mono" style="margin-right:6px">Inativo</span>
@@ -883,26 +1007,43 @@
 
     <section id="tab-screen" class="panel">
       <h1>Tela</h1>
-      <p class="lead">Estenda a área de trabalho do Windows para o celular com toque direto na tela.</p>
+
+      <div class="section-title">Modo Jogo</div>
       <div class="row-item">
         <div class="row-meta">
-          <strong>2ª Tela Estendida</strong>
-          <span id="scr-status" class="mono">Parado — toque em Iniciar 2ª Tela no celular.</span>
+          <strong>Tela do celular no PC</strong>
+          <span id="mirror-status" class="mono">Parado</span>
         </div>
         <div class="actions">
-          <button id="btn-scr-stop" class="btn sec" onclick="post('/api/screen', {action:'disconnect'}, '2ª tela desconectada.')">Desconectar 2ª Tela</button>
+          <button id="btn-mirror-wake" class="btn sec" style="display:none" onclick="post('/api/screen', {action:'mirror_wake'}, 'Tela do celular acesa.')">Acender Tela</button>
+          <button class="btn" onclick="openMirrorFullscreen()">Tela Cheia</button>
+          <button id="btn-mirror-stop" class="btn sec" onclick="post('/api/screen', {action:'mirror_stop'}, 'Modo Jogo encerrado.')">Parar</button>
+        </div>
+      </div>
+      <div id="mirror-stage" class="mirror-stage" ondblclick="openMirrorFullscreen()">
+        <canvas id="mirror-canvas"></canvas>
+        <button class="mirror-fs-exit" onclick="exitMirrorFullscreen()">Sair da Tela Cheia (ESC)</button>
+      </div>
+
+      <div class="section-title">2ª Tela</div>
+      <div class="row-item">
+        <div class="row-meta">
+          <strong>Monitor estendido no celular</strong>
+          <span id="scr-status" class="mono">Parado</span>
+        </div>
+        <div class="actions">
+          <button id="btn-scr-stop" class="btn sec" onclick="post('/api/screen', {action:'disconnect'}, '2ª tela desconectada.')">Desconectar</button>
         </div>
       </div>
       <div class="row-item">
         <div class="row-meta">
-          <strong>Qualidade e taxa de quadros</strong>
-          <span>Aplicado automaticamente ao iniciar a 2ª tela pelo celular.</span>
+          <strong>Fluidez e qualidade</strong>
         </div>
         <div class="actions">
           <select id="scr-fps" onchange="saveScreenConfig()">
-            <option value="15">15 FPS (Leve)</option>
-            <option value="20" selected>20 FPS</option>
-            <option value="30">30 FPS</option>
+            <option value="15">Leve</option>
+            <option value="20" selected>Normal</option>
+            <option value="30">Fluida</option>
           </select>
           <select id="scr-qual" onchange="saveScreenConfig()">
             <option value="light">Leve</option>
@@ -914,7 +1055,6 @@
       <div class="row-item">
         <div class="row-meta">
           <strong>Posição dos monitores</strong>
-          <span>Arraste o celular para a esquerda, direita ou abaixo da tela principal no Windows.</span>
         </div>
         <div class="actions">
           <button class="btn sec" onclick="post('/api/screen', {action:'display_settings'}, 'Configurações de Vídeo abertas.')">Vídeo do Windows</button>
@@ -941,7 +1081,13 @@
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('tab-' + name).classList.add('active');
-      btn.classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    function openTabByName(name) {
+      const btn = Array.from(document.querySelectorAll('.nav-btn'))
+        .find(b => (b.getAttribute('onclick') || '').includes("'" + name + "'"));
+      openTab(name, btn);
     }
 
     async function post(url, body, okMsg) {
@@ -961,18 +1107,27 @@
     }
 
     let qrLoaded = false;
+    let lastQrGen = 0;
+    let qrExpireTimer = null;
+    let wasConnected = false;
 
-    async function loadQr() {
+    async function loadQr(force = false) {
       const box = document.getElementById('qr-box');
       if (!box) return;
       try {
-        const res = await fetch('/api/pair/qr');
+        const res = await fetch('/api/pair/qr' + (force ? '?force=1' : ''));
         const data = await res.json();
         if (data.svg) {
           box.innerHTML = data.svg;
           const svg = box.querySelector('svg');
           if (svg) { svg.style.width = '100%'; svg.style.height = '100%'; }
           qrLoaded = true;
+          if (data.generation) lastQrGen = data.generation;
+          clearTimeout(qrExpireTimer);
+          const renewMs = Math.max(15000, ((data.expires_in || 120) - 5) * 1000);
+          qrExpireTimer = setTimeout(() => {
+            if (!wasConnected || forcePairPanel) loadQr(true);
+          }, renewMs);
         }
       } catch (_) {}
     }
@@ -1029,15 +1184,24 @@
       const connected = Boolean(d.connected);
       const devName = (d.device && d.device.device) || 'Android';
 
+      if (connected && !wasConnected) {
+        forcePairPanel = false;
+        qrLoaded = false;
+      }
+      wasConnected = connected;
+
       const cs = document.getElementById('conn-state');
       cs.textContent = connected ? (d.transport === 'usb' ? 'USB' : 'WI-FI') : 'OFF';
       cs.className = 'status-text' + (connected ? ' on' : '');
       document.getElementById('btn-usb')?.classList.toggle('on', d.transport === 'usb');
       document.getElementById('btn-wifi')?.classList.toggle('on', d.transport !== 'usb');
-      document.getElementById('side-device').textContent = connected ? `${devName} · ${d.host}` : 'Sem aparelho';
-      document.getElementById('pair-section').style.display = (!connected || forcePairPanel) ? 'block' : 'none';
+      document.getElementById('side-device').textContent = connected ? devName : 'Sem aparelho';
+      const showPair = (!connected || forcePairPanel);
+      document.getElementById('pair-section').style.display = showPair ? 'block' : 'none';
       document.getElementById('overview-section').style.display = connected ? 'block' : 'none';
-      if (!connected && !qrLoaded) loadQr();
+      if (showPair && (!qrLoaded || (d.qr_generation && d.qr_generation !== lastQrGen))) {
+        loadQr(false);
+      }
       document.getElementById('home-title').textContent = connected ? devName : 'Conectar aparelho';
 
       const hostInput = document.getElementById('pair-host');
@@ -1151,12 +1315,34 @@
       }
 
       const scr = m.screen || {};
-      const scrSummary = scr.running ? `Ativo · Monitor ${(scr.monitor_index ?? 0) + 1} · ${scr.fps} FPS` : 'Parado';
+      const mir = scr.mirror || {};
+      const scrSummary = mir.active
+        ? 'Modo Jogo ativo'
+        : (scr.running ? '2ª Tela ativa' : 'Parado');
       document.getElementById('ov-scr-state').textContent = scrSummary;
+      document.getElementById('tile-screen')?.classList.toggle('active', Boolean(mir.active || scr.running));
+      document.getElementById('tile-gamepad')?.classList.toggle('active', Boolean(gp.active));
+      document.getElementById('tile-audio')?.classList.toggle('active', Boolean(aud.running));
+      document.getElementById('tile-network')?.classList.toggle('active', Boolean(net.proxy_running || net.win_proxy_enabled));
+      document.getElementById('tile-bluetooth')?.classList.toggle('active', (bt.connected || []).length > 0);
+      const ovInp = document.getElementById('ov-inp-state');
+      if (ovInp) ovInp.textContent = inp.enabled !== false ? 'Ativo' : 'Pausado';
+      document.getElementById('tile-input')?.classList.toggle('active', inp.enabled !== false);
       document.getElementById('scr-status').textContent = scr.running
-        ? scrSummary
-        : 'Parado — toque em Iniciar 2ª Tela no celular.';
+        ? `Ativo · Monitor ${(scr.monitor_index ?? 0) + 1}`
+        : 'Parado';
       document.getElementById('btn-scr-stop')?.classList.toggle('on', Boolean(scr.running));
+      mirrorAdbTurbo = Boolean(mir.adb_turbo);
+      const turboTag = mir.adb_turbo ? ' · Modo Turbo' : '';
+      const screenOffTag = mir.screen_off ? ' · Tela apagada' : '';
+      document.getElementById('mirror-status').textContent = mir.active
+        ? `Ao vivo${turboTag}${screenOffTag}`
+        : 'Parado';
+      const wakeBtn = document.getElementById('btn-mirror-wake');
+      if (wakeBtn) wakeBtn.style.display = (mir.active && mir.screen_off) ? 'inline-flex' : 'none';
+      document.getElementById('btn-mirror-stop')?.classList.toggle('on', Boolean(mir.active));
+      document.getElementById('mirror-stage')?.classList.toggle('live', Boolean(mir.active));
+      if (mir.active) ensureMirrorSocket();
       if (!window._scrConfigLoaded && scr.fps) {
         window._scrConfigLoaded = true;
         const fpsSel = document.getElementById('scr-fps');
@@ -1295,6 +1481,182 @@
       await post('/api/gamepad', { action: 'reset_map' }, 'Mapeamento restaurado para o padrão Xbox.');
       window._gpConfigLoaded = false;
       refresh();
+    }
+
+    let mirrorWs = null;
+    let mirrorDecoder = null;
+    let mirrorSpsPps = null;
+    let mirrorConfiguredKey = '';
+    let mirrorHasKey = false;
+    let mirrorAdbTurbo = false;
+
+    let mirrorIsFs = false;
+
+    function getCanvasVideoNorm(canvas, clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height || !canvas.width || !canvas.height) return null;
+      const vidAspect = canvas.width / canvas.height;
+      const boxAspect = rect.width / rect.height;
+      let drawW = rect.width, drawH = rect.height, offX = 0, offY = 0;
+      if (vidAspect > boxAspect) {
+        drawH = rect.width / vidAspect;
+        offY = (rect.height - drawH) / 2;
+      } else {
+        drawW = rect.height * vidAspect;
+        offX = (rect.width - drawW) / 2;
+      }
+      const nx = (clientX - rect.left - offX) / drawW;
+      const ny = (clientY - rect.top - offY) / drawH;
+      if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
+      return { nx, ny };
+    }
+
+    (function bindMirrorCanvasTouch() {
+      const canvas = document.getElementById('mirror-canvas');
+      if (!canvas) return;
+      let downPos = null;
+      let downAt = 0;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || !mirrorAdbTurbo) return;
+        downPos = getCanvasVideoNorm(canvas, e.clientX, e.clientY);
+        downAt = performance.now();
+      });
+      canvas.addEventListener('pointerup', (e) => {
+        if (!downPos || !mirrorAdbTurbo) return;
+        const upPos = getCanvasVideoNorm(canvas, e.clientX, e.clientY) || downPos;
+        const dur = Math.round(performance.now() - downAt);
+        const payload = {
+          action: 'mirror_touch',
+          nx: downPos.nx,
+          ny: downPos.ny,
+          end_nx: upPos.nx,
+          end_ny: upPos.ny,
+          duration_ms: Math.max(50, Math.min(1200, dur))
+        };
+        downPos = null;
+        fetch('/api/screen', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-MultiDock-Session': SESSION},
+          body: JSON.stringify(payload)
+        }).catch(() => {});
+      });
+    })();
+
+    async function openMirrorFullscreen() {
+      const st = document.getElementById('mirror-stage');
+      if (!st) return;
+      if (!st.classList.contains('live')) {
+        notify('Inicie o Modo Jogo no celular primeiro.');
+        return;
+      }
+      if (mirrorIsFs) {
+        await exitMirrorFullscreen();
+        return;
+      }
+      mirrorIsFs = true;
+      st.classList.add('fs');
+      if (window.pywebview?.api?.toggle_fullscreen) {
+        try { await window.pywebview.api.toggle_fullscreen(); } catch (_) {}
+      } else {
+        st.requestFullscreen?.().catch(() => {});
+      }
+    }
+
+    async function exitMirrorFullscreen() {
+      const st = document.getElementById('mirror-stage');
+      mirrorIsFs = false;
+      st?.classList.remove('fs');
+      if (window.pywebview?.api?.exit_fullscreen) {
+        try { await window.pywebview.api.exit_fullscreen(); } catch (_) {}
+      } else if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mirrorIsFs) exitMirrorFullscreen();
+    });
+
+    function initMirrorDecoder(w, h) {
+      if (!('VideoDecoder' in window)) return;
+      const key = `${w}x${h}`;
+      if (mirrorDecoder && mirrorConfiguredKey === key && mirrorDecoder.state === 'configured') return;
+      try { mirrorDecoder?.close(); } catch (_) {}
+      const canvas = document.getElementById('mirror-canvas');
+      const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+      mirrorHasKey = false;
+      mirrorConfiguredKey = key;
+      mirrorDecoder = new VideoDecoder({
+        output(frame) {
+          if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
+            canvas.width = frame.displayWidth;
+            canvas.height = frame.displayHeight;
+          }
+          ctx.drawImage(frame, 0, 0);
+          frame.close();
+        },
+        error() {
+          mirrorHasKey = false;
+        }
+      });
+      mirrorDecoder.configure({
+        codec: 'avc1.42E028',
+        codedWidth: w,
+        codedHeight: h,
+        hardwareAcceleration: 'prefer-hardware',
+        optimizeForLatency: true
+      });
+    }
+
+    function ensureMirrorSocket() {
+      if (mirrorWs && (mirrorWs.readyState === 0 || mirrorWs.readyState === 1)) return;
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      mirrorWs = new WebSocket(`${proto}//${location.host}/ws/mirror`);
+      mirrorWs.binaryType = 'arraybuffer';
+      mirrorWs.onmessage = (ev) => {
+        const buf = new Uint8Array(ev.data);
+        if (buf.byteLength <= 18) return;
+        const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+        if (buf[0] !== 77 || buf[1] !== 68 || buf[2] !== 86 || buf[3] !== 49) return; // "MDV1"
+        const flags = dv.getUint8(4);
+        const w = dv.getUint16(6, true);
+        const h = dv.getUint16(8, true);
+        const pts = Number(dv.getBigInt64(10, true));
+        const nal = buf.subarray(18);
+
+        if (flags & 1) {
+          mirrorSpsPps = nal.slice();
+          initMirrorDecoder(w, h);
+          return;
+        }
+        if (!mirrorDecoder || mirrorDecoder.state !== 'configured') {
+          initMirrorDecoder(w, h);
+        }
+        if (!mirrorDecoder || mirrorDecoder.state !== 'configured') return;
+
+        const isKey = Boolean(flags & 2);
+        if (!mirrorHasKey && !isKey) return;
+        // Drop backlog frames so latency stays at minimum
+        if (!isKey && mirrorDecoder.decodeQueueSize > 2) return;
+
+        let payload = nal;
+        if (isKey && mirrorSpsPps) {
+          payload = new Uint8Array(mirrorSpsPps.length + nal.length);
+          payload.set(mirrorSpsPps, 0);
+          payload.set(nal, mirrorSpsPps.length);
+        }
+        try {
+          mirrorDecoder.decode(new EncodedVideoChunk({
+            type: isKey ? 'key' : 'delta',
+            timestamp: pts,
+            data: payload
+          }));
+          if (isKey) mirrorHasKey = true;
+        } catch (_) {
+          mirrorHasKey = false;
+        }
+      };
+      mirrorWs.onclose = () => { mirrorWs = null; };
     }
 
     document.addEventListener('contextmenu', (e) => {

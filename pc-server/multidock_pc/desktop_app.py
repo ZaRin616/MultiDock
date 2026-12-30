@@ -103,6 +103,23 @@ def run_desktop_app(config: MultiDockConfig) -> None:
     ready_event.wait(timeout=10.0)
 
     url = f"http://{config.web_host}:{config.web_port}/"
+    win_holder: dict[str, Any] = {"fullscreen": False}
+
+    class _DesktopApi:
+        def toggle_fullscreen(self) -> bool:
+            w = win_holder.get("window")
+            if w is not None:
+                w.toggle_fullscreen()
+                win_holder["fullscreen"] = not win_holder["fullscreen"]
+            return bool(win_holder["fullscreen"])
+
+        def exit_fullscreen(self) -> bool:
+            w = win_holder.get("window")
+            if w is not None and win_holder.get("fullscreen"):
+                w.toggle_fullscreen()
+                win_holder["fullscreen"] = False
+            return False
+
     window = webview.create_window(
         _APP_TITLE,
         url=url,
@@ -110,7 +127,9 @@ def run_desktop_app(config: MultiDockConfig) -> None:
         height=720,
         min_size=(860, 580),
         background_color="#070A13",
+        js_api=_DesktopApi(),
     )
+    win_holder["window"] = window
 
     tray_icon_holder: dict[str, pystray.Icon] = {}
 

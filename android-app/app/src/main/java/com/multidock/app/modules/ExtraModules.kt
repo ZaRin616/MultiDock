@@ -57,6 +57,9 @@ class AudioModule(
 
 class ScreenModule(
     private val onStreamState: (url: String?, monitor: String) -> Unit,
+    private val onMirrorReady: (pcIp: String, audioPort: Int, audioToken: String, maxLongSide: Int, bitrateBps: Int) -> Unit = { _, _, _, _, _ -> },
+    private val onMirrorStop: () -> Unit = {},
+    private val onMirrorWake: () -> Unit = {},
 ) : HubModule {
     override val name: String = "screen"
 
@@ -87,12 +90,30 @@ class ScreenModule(
             onStreamState(null, "")
             JSONObject().put("stopped", true)
         }
+        "mirror.ready" -> {
+            val pcIp = payload.optString("pc_ip", "")
+            val audioPort = payload.optInt("audio_port", 8771)
+            val audioToken = payload.optString("audio_token", "")
+            val maxLongSide = payload.optInt("max_long_side", 1280)
+            val bitrateBps = payload.optInt("bitrate_bps", 6_000_000)
+            onMirrorReady(pcIp, audioPort, audioToken, maxLongSide, bitrateBps)
+            JSONObject().put("ready", true)
+        }
+        "mirror.wake" -> {
+            onMirrorWake()
+            JSONObject().put("woke", true)
+        }
+        "mirror.stop" -> {
+            onMirrorStop()
+            JSONObject().put("stopped", true)
+        }
         else -> throw IllegalArgumentException("Unknown screen action: $action")
     }
 
     override fun stop() {
         currentUrl = null
         onStreamState(null, "")
+        onMirrorStop()
     }
 }
 

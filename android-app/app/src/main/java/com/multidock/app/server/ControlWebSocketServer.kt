@@ -23,6 +23,7 @@ class ControlWebSocketServer(
     private val authManager: AuthManager,
     private val registry: ModuleRegistry,
     private val onPairConfirm: (clientName: String, code: String, callback: (Boolean) -> Unit) -> Unit,
+    private val onConnectionCountChanged: (Int) -> Unit = {},
 ) : WebSocketServer(InetSocketAddress(port)) {
 
     private val pendingNonces = ConcurrentHashMap<WebSocket, String>()
@@ -126,6 +127,7 @@ class ControlWebSocketServer(
                     return
                 }
                 authenticated.add(conn)
+                onConnectionCountChanged(connectedClientCount())
                 val info = JSONObject()
                     .put("device", Build.MODEL)
                     .put("modules", JSONArray(registry.names()))
@@ -172,6 +174,7 @@ class ControlWebSocketServer(
                         return@onPairConfirm
                     }
                     authenticated.add(conn)
+                onConnectionCountChanged(connectedClientCount())
                     val info = JSONObject()
                         .put("device", Build.MODEL)
                         .put("token", authManager.pairingToken)
@@ -225,13 +228,17 @@ class ControlWebSocketServer(
 
     override fun onClose(conn: WebSocket, code: Int, reason: String, remote: Boolean) {
         pendingNonces.remove(conn)
-        authenticated.remove(conn)
+        if (authenticated.remove(conn)) {
+            onConnectionCountChanged(connectedClientCount())
+        }
     }
 
     override fun onError(conn: WebSocket?, ex: Exception) {
         if (conn != null) {
             pendingNonces.remove(conn)
-            authenticated.remove(conn)
+            if (authenticated.remove(conn)) {
+                onConnectionCountChanged(connectedClientCount())
+            }
         }
     }
 }

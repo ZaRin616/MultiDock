@@ -68,6 +68,7 @@ def create_web_app(
         return web.FileResponse(_LOGO_PATH)
 
     current_transport = transport
+    qr_server: QrPairingServer | None = None
 
     async def api_status(_: web.Request) -> web.Response:
         return web.json_response(
@@ -77,6 +78,7 @@ def create_web_app(
                 "host": client.host,
                 "device": client.device_info,
                 "discovered_phones": discovery.active_peers() if discovery else [],
+                "qr_generation": qr_server.generation if qr_server is not None else 0,
                 "modules": registry.snapshot(),
             }
         )
@@ -168,8 +170,6 @@ def create_web_app(
                         pass
             return web.json_response({"ok": True, "transport": "wifi", "connected": client.connected})
 
-    qr_server: QrPairingServer | None = None
-
     async def _complete_qr_pair(phone_ip: str, phone_port: int, token: str) -> dict[str, Any]:
         await client.close()
         client.host = phone_ip
@@ -190,11 +190,12 @@ def create_web_app(
                 pass
         return info
 
-    async def api_pair_qr(_: web.Request) -> web.Response:
+    async def api_pair_qr(request: web.Request) -> web.Response:
         nonlocal qr_server
         if qr_server is None:
             qr_server = QrPairingServer(_complete_qr_pair)
-        data = await qr_server.start_session()
+        force = request.query.get("force", "0") == "1"
+        data = await qr_server.start_session(force=force)
         return web.json_response({"ok": True, **data})
 
     async def api_pair(request: web.Request) -> web.Response:
@@ -354,6 +355,18 @@ def create_web_app(
                 )
             elif action == "disconnect":
                 res = await scr.stop_stream(restore_single_display=True)
+            elif action == "mirror_stop":
+                res = await scr.stop_mirror_receiver(notify_phone=True)
+            elif action == "mirror_wake":
+                res = await scr.wake_phone_screen()
+            elif action == "mirror_touch":
+                res = await scr.inject_mirror_touch(
+                    float(body.get("nx", 0.5)),
+                    float(body.get("ny", 0.5)),
+                    end_nx=float(body["end_nx"]) if body.get("end_nx") is not None else None,
+                    end_ny=float(body["end_ny"]) if body.get("end_ny") is not None else None,
+                    duration_ms=int(body.get("duration_ms", 120)),
+                )
             elif action == "stop":
                 res = await scr.stop_stream()
             elif action == "display_settings":
@@ -386,9 +399,23 @@ def create_web_app(
             return _err(exc)
         return web.json_response({"ok": True, "result": res})
 
+    async def ws_mirror(request: web.Request) -> web.WebSocketResponse:
+        ws = web.WebSocketResponse(max_msg_size=0)
+        await ws.prepare(request)
+        scr = registry.get("screen")
+        assert isinstance(scr, ScreenModule)
+        scr.register_mirror_ws(ws)
+        try:
+            async for _ in ws:
+                pass
+        finally:
+            scr.unregister_mirror_ws(ws)
+        return ws
+
     app.router.add_get("/", index)
     app.router.add_get("/logo.png", logo)
     app.router.add_static("/fonts", _FONTS_DIR)
+    app.router.add_get("/ws/mirror", ws_mirror)
     app.router.add_get("/api/status", api_status)
     app.router.add_post("/api/transport", api_transport)
     app.router.add_get("/api/pair/qr", api_pair_qr)
@@ -450,9 +477,11 @@ async def run_hub(
     registry.register(gamepad_mod)
     screen_mod = ScreenModule(client, transport=config.transport)
     screen_mod._audio_busy_check = lambda: audio_mod.streaming
+    screen_mod._stop_pc_audio_cb = audio_mod.stop_sink
     registry.register(screen_mod)
     client.on_event(registry.dispatch_event)
     client.on_binary(gamepad_mod.handle_binary)
+    client.on_binary(screen_mod.handle_binary)
 
     if effective_token:
         try:
@@ -485,6 +514,7 @@ async def run_hub(
             while True:
                 await asyncio.sleep(1.0)
     finally:
+        await screen_mod.stop_mirror_receiver(notify_phone=False)
         await screen_mod.stop_stream()
         discovery.close()
         await runner.cleanup()

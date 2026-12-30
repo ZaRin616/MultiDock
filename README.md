@@ -4,7 +4,7 @@
 
 # MultiDock
 
-Use seu smartphone Android como central de conectividade e periféricos para Windows — 100% local, offline, sem root e sem Modo Desenvolvedor.
+Transforme seu smartphone Android em uma central completa de periféricos, áudio, controle e telas para Windows — 100% local, offline, sem conta e sem necessidade de root.
 
 [![Release](https://img.shields.io/github/v/release/ZaRin616/MultiDock?style=flat-square&color=ff002c)](https://github.com/ZaRin616/MultiDock/releases/latest)
 [![License](https://img.shields.io/github/license/ZaRin616/MultiDock?style=flat-square)](LICENSE)
@@ -20,47 +20,61 @@ Baixe os instaladores prontos na página de [Releases](https://github.com/ZaRin6
 
 | Plataforma | Arquivo | Requisitos |
 | :--- | :--- | :--- |
-| **Windows (64-bit)** | `MultiDock-Setup-1.0.0-x64.exe` | Windows 10 ou 11 (inclui drivers ViGEmBus e Virtual Display Driver) |
-| **Android** | `MultiDock-1.0.0-release.apk` | Android 8.0 ou superior (sem root, sem depuração USB) |
+| **Windows (64-bit)** | `MultiDock-Setup-1.1.0-x64.exe` | Windows 10 ou 11 (inclui drivers e ferramentas necessárias) |
+| **Android** | `MultiDock-1.1.0-release.apk` | Android 8.0 ou superior (sem root) |
 
-> **Aviso do Windows SmartScreen:** por ser um projeto open-source novo sem certificado pago, o Windows pode exibir *"O Windows protegeu o computador"*. Clique em **Mais informações** → **Executar assim mesmo**. Você pode conferir a integridade dos downloads usando `SHA256SUMS.txt`.
+> **Aviso do Windows SmartScreen:** por ser um projeto open-source independente sem assinatura comercial, o Windows pode exibir *"O Windows protegeu o computador"*. Clique em **Mais informações** → **Executar assim mesmo**. A integridade de todos os arquivos pode ser verificada via `SHA256SUMS.txt`.
 
 ---
 
-## O que o MultiDock faz
+## Recursos
 
-| Módulo | Descrição |
+| Módulo | O que oferece |
 | :--- | :--- |
-| **Internet** | Compartilha o Wi-Fi ou 4G/5G do celular com o PC em 1 clique (proxy local autenticado) ou via Vínculo USB (RNDIS). |
-| **Bluetooth** | Usa o rádio BLE do celular para buscar e parear periféricos próximos pelo PC. |
-| **Áudio** | Envia o som do Windows para o celular ou fone Bluetooth via UDP de baixa latência, com ajuste de buffer e compressão. |
-| **Mouse e Teclado** | Touchpad em tela cheia (1 dedo: mover/clicar; 2 dedos: rolar/botão direito) e teclado remoto com teclas de mídia. |
-| **Gamepad Xbox 360** | Emula até **4 controles Xbox 360** simultâneos no Windows com painel visual de remapeamento, sensibilidade, zona morta, mira por giroscópio e **vibração independente nos 2 motores via USB-C**. |
-| **2ª Tela Estendida** | Estende a área de trabalho do Windows para o celular em 1 toque, com toque direto na tela e ajuste automático de proporção. |
+| **Modo Jogo (Celular → PC)** | Projeta jogos e aplicativos do celular no monitor do PC em **60 FPS por hardware (H.264)** com áudio interno do jogo em tempo real, tela cheia sem bordas e **Modo Economia** com ícone flutuante discreto. |
+| **2ª Tela Estendida (PC → Celular)** | Estende a área de trabalho do Windows para o celular em um toque, com rotação automática conforme a orientação do aparelho e suporte a toque direto na tela. |
+| **Gamepad Xbox 360** | Emula até **4 controles Xbox 360** simultâneos no Windows com mapeamento visual completo de botões e eixos, zona morta, sensibilidade, mira por giroscópio, gatilho rápido, vibração dual-motor e **Modo Receptor** com tela bloqueada. |
+| **Áudio** | Transmite o áudio do Windows para o celular ou fone Bluetooth via UDP de baixa latência, com controle de buffer e qualidade. |
+| **Mouse e Teclado** | Touchpad em tela cheia com gestos multitoque e teclado remoto com teclas de função e controles de mídia. |
+| **Internet** | Compartilha a conexão Wi-Fi ou móvel (4G/5G) do celular com o computador em um clique ou via cabo USB. |
+| **Bluetooth** | Utiliza o rádio BLE do celular para localizar e conectar periféricos próximos diretamente pelo PC. |
+
+---
+
+## Modo Turbo (Opcional)
+
+O MultiDock funciona normalmente no Wi-Fi ou cabo USB para qualquer usuário, sem precisar ativar opções avançadas.
+
+Caso o aparelho esteja com **Depuração USB** ou **Depuração por Wi-Fi** ativa, o MultiDock detecta automaticamente e habilita recursos adicionais:
+
+- **Desligamento físico da tela no Modo Economia e Modo Receptor:** apaga 100% o painel do celular mantendo o jogo em 60 FPS no monitor do PC (basta apertar **Volume** ou **Power** no celular — ou clicar em **Acender Tela** no PC — para reativar).
+- **Qualidade Full HD 1080p / 16 Mbps no cabo USB:** aumenta automaticamente a resolução e taxa de bits do Modo Jogo via túnel USB direto.
+- **Interação direta pelo PC:** clique e arraste na janela do Modo Jogo no computador para controlar menus e aplicativos do celular.
+- **Descoberta automática via mDNS:** localiza a Depuração por Wi-Fi na rede local sem precisar digitar IP ou porta manualmente.
 
 ---
 
 ## Como usar
 
-1. Instale o **MultiDock** no Windows e o **APK** no celular.
-2. Abra o programa nos dois aparelhos (conectados na mesma rede Wi-Fi ou via cabo USB com Vínculo USB ativado).
-3. No celular, toque em **Escanear QR Code do PC** (ou use o código de 6 dígitos).
+1. Instale o **MultiDock** no Windows e o **APK** no Android.
+2. Abra o aplicativo nos dois dispositivos conectados à mesma rede Wi-Fi ou via cabo USB.
+3. No celular, toque em **Escanear QR Code do PC** (ou utilize o código de 6 dígitos).
 
-> **Dica (Xiaomi, Samsung, Realme):** em *Configurações do App → Bateria*, marque **Sem restrições** para o Android não encerrar o serviço com a tela bloqueada.
+> **Dica (Xiaomi, Samsung, Realme e RedMagic):** em *Configurações do App → Bateria*, selecione **Sem restrições** para manter o serviço ativo em segundo plano.
 
 ---
 
 ## Privacidade e Segurança
 
-- **100% local e offline:** nenhum dado sai da sua rede local; sem conta, sem nuvem e sem telemetria.
-- **Conexão autenticada:** pareamento por QR Code de uso único ou código de 6 dígitos com confirmação no celular, seguido de autenticação **HMAC-SHA256**.
+- **100% local e offline:** todo o tráfego permanece na sua rede local ou cabo USB — sem servidores externos, sem contas e sem telemetria.
+- **Pareamento autenticado:** QR Code de uso único ou código de 6 dígitos com confirmação explícita no celular e autenticação **HMAC-SHA256**.
 
-Mais detalhes em [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md) e [docs/PROTOCOL.md](docs/PROTOCOL.md).
+Consulte [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md) e [docs/PROTOCOL.md](docs/PROTOCOL.md) para detalhes técnicos.
 
 ---
 
 <details>
-<summary><strong>Compilar a partir do código-fonte (Desenvolvedores)</strong></summary>
+<summary><strong>Compilar a partir do código-fonte</strong></summary>
 
 ```powershell
 # Desktop (Python 3.10+)
@@ -68,7 +82,7 @@ pip install -e "./pc-server[all,dev]"
 pytest pc-server/tests -v
 python -m multidock_pc
 
-# Gerar MultiDock.exe + MultiDock-Setup.exe + SHA256SUMS.txt
+# Gerar MultiDock.exe, MultiDock-Setup.exe e SHA256SUMS.txt
 powershell -ExecutionPolicy Bypass -File .\installer\build_windows.ps1
 ```
 

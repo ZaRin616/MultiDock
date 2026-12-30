@@ -15,6 +15,7 @@ import com.multidock.app.modules.BluetoothModule
 import com.multidock.app.modules.GamepadModule
 import com.multidock.app.modules.ModuleRegistry
 import com.multidock.app.modules.NetworkModule
+import com.multidock.app.modules.PhoneMirrorStreamer
 import com.multidock.app.modules.ScreenModule
 import com.multidock.app.modules.UsbXInputDriver
 import com.multidock.app.security.AuthManager
@@ -35,6 +36,13 @@ class MultiDockService : Service() {
         @Volatile
         var isRunning: Boolean = false
             private set
+
+        @Volatile
+        var connectedClients: Int = 0
+            private set
+
+        @Volatile
+        var connectionListener: ((Int) -> Unit)? = null
 
         @Volatile
         var authManager: AuthManager? = null
@@ -60,6 +68,33 @@ class MultiDockService : Service() {
         @Volatile
         var usbXInputDriver: UsbXInputDriver? = null
             private set
+
+        @Volatile
+        var phoneMirrorStreamer: PhoneMirrorStreamer? = null
+            private set
+
+        @Volatile
+        var mirrorReadyListener: ((pcIp: String, audioPort: Int, audioToken: String, maxLongSide: Int, bitrateBps: Int) -> Unit)? = null
+
+        @Volatile
+        var mirrorStoppedListener: (() -> Unit)? = null
+
+        @Volatile
+        private var activeServiceInstance: MultiDockService? = null
+
+        fun upgradeForMediaProjection() {
+            val svc = activeServiceInstance ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching {
+                    ServiceCompat.startForeground(
+                        svc,
+                        NOTIFICATION_ID,
+                        svc.buildNotification(),
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+                    )
+                }
+            }
+        }
 
         fun sendEventToPc(module: String, action: String, payload: JSONObject = JSONObject()) {
             activeWsServer?.broadcastEvent(module, action, payload)
@@ -93,6 +128,9 @@ class MultiDockService : Service() {
         val audioSink = AudioSinkServer(AUDIO_PORT)
         val usbPad = UsbXInputDriver(applicationContext).apply { start() }
         usbXInputDriver = usbPad
+        val mirror = PhoneMirrorStreamer(applicationContext)
+        phoneMirrorStreamer = mirror
+        activeServiceInstance = this
 
         val reg = ModuleRegistry().apply {
             register(NetworkModule(applicationContext, proxy))
@@ -100,19 +138,40 @@ class MultiDockService : Service() {
             register(AudioModule(applicationContext, audioSink))
             register(GamepadModule(usbPad))
             register(
-                ScreenModule { url, mon ->
-                    activeScreenUrl = url
-                    activeScreenMonitor = mon
-                    screenStateListener?.invoke(url, mon)
-                }
+                ScreenModule(
+                    onStreamState = { url, mon ->
+                        activeScreenUrl = url
+                        activeScreenMonitor = mon
+                        screenStateListener?.invoke(url, mon)
+                    },
+                    onMirrorReady = { pcIp, audioPort, audioToken, maxLongSide, bitrateBps ->
+                        mirrorReadyListener?.invoke(pcIp, audioPort, audioToken, maxLongSide, bitrateBps)
+                    },
+                    onMirrorStop = {
+                        mirror.stop()
+                        mirrorStoppedListener?.invoke()
+                    },
+                    onMirrorWake = {
+                        mirror.exitEconomyMode(openMenu = true)
+                    },
+                )
             )
         }
         registry = reg
 
-        val server = ControlWebSocketServer(CONTROL_PORT, auth, reg) { clientName, code, callback ->
-            val listener = pairConfirmListener
-            if (listener != null) listener(clientName, code, callback) else callback(false)
-        }.apply {
+        val server = ControlWebSocketServer(
+            CONTROL_PORT,
+            auth,
+            reg,
+            onPairConfirm = { clientName, code, callback ->
+                val listener = pairConfirmListener
+                if (listener != null) listener(clientName, code, callback) else callback(false)
+            },
+            onConnectionCountChanged = { count ->
+                connectedClients = count
+                connectionListener?.invoke(count)
+            },
+        ).apply {
             isReuseAddr = true
             start()
         }
@@ -126,10 +185,15 @@ class MultiDockService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        connectedClients = 0
+        connectionListener?.invoke(0)
         activeScreenUrl = null
         activeScreenMonitor = ""
         beacon?.stop()
         beacon = null
+        phoneMirrorStreamer?.stop()
+        phoneMirrorStreamer = null
+        activeServiceInstance = null
         usbXInputDriver?.stop()
         usbXInputDriver = null
         activeWsServer = null

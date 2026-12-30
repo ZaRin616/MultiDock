@@ -65,3 +65,17 @@ def test_wifi_coexistence_guardrail_blocks_audio_and_screen_together():
             await runner.cleanup()
 
     asyncio.run(scenario())
+
+
+def test_mirror_binary_h264_and_config_cache():
+    import struct
+    from multidock_pc.modules.screen import MIRROR_VIDEO_MAGIC, ScreenModule
+
+    mod = ScreenModule(client=None)
+    sps_pkt = struct.pack("<4sBBHHq", MIRROR_VIDEO_MAGIC, 1, 0, 1280, 576, 0) + b"\x00\x00\x00\x01\x67\x42"
+    mod.handle_binary(sps_pkt)
+    assert mod.mirror_active is True
+    assert mod.mirror_width == 1280
+    assert mod.mirror_height == 576
+    assert mod._mirror_sps_pps == sps_pkt
+    assert mod.summary()["mirror"]["frames"] == 1

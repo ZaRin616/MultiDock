@@ -5,3 +5,4 @@
 -keep class com.google.zxing.** { *; }
 -dontwarn com.google.zxing.**
 -keep class com.multidock.app.PortraitCaptureActivity { *; }
+-keep class com.multidock.app.modules.ScreenPowerHelper { *; }

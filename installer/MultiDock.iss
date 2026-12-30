@@ -2,7 +2,7 @@
 ; Bundles MultiDock.exe + ADB + ViGEmBus (Xbox 360 virtual gamepad) + Virtual Display Driver (2nd monitor)
 
 #define MyAppName "MultiDock"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "MultiDock Contributors"
 #define MyAppExeName "MultiDock.exe"
 
@@ -59,6 +59,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""MultiDock Discovery"" dir=in action=allow protocol=UDP localport=8764 profile=private"; Flags: runhidden waituntilterminated
 Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""MultiDock Screen"" dir=in action=allow protocol=TCP localport=8768 profile=private"; Flags: runhidden waituntilterminated
 Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""MultiDock QR Pair"" dir=in action=allow protocol=TCP localport=8769 profile=private"; Flags: runhidden waituntilterminated
+Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""MultiDock Mirror Audio"" dir=in action=allow protocol=UDP localport=8771 profile=private"; Flags: runhidden waituntilterminated
 Filename: "msiexec.exe"; Parameters: "/i ""{app}\drivers\ViGEmBusSetup_x64.msi"" /qn /norestart"; StatusMsg: "Instalando driver de Gamepad Xbox 360..."; Components: gamepad; Flags: runhidden waituntilterminated; Check: FileExists(ExpandConstant('{app}\drivers\ViGEmBusSetup_x64.msi'))
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\drivers\install_vdd_driver.ps1"""; StatusMsg: "Instalando driver de 2º Monitor Estendido..."; Components: display; Flags: runhidden waituntilterminated; Check: FileExists(ExpandConstant('{app}\drivers\install_vdd_driver.ps1'))
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--transport wifi --host 127.0.0.1"; Description: "Abrir MultiDock agora"; Flags: nowait postinstall skipifsilent
@@ -68,4 +69,5 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--transport wifi --host 127.0.0.
 Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""MultiDock Discovery"""; Flags: runhidden waituntilterminated; RunOnceId: "DelFwDiscovery"
 Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""MultiDock Screen"""; Flags: runhidden waituntilterminated; RunOnceId: "DelFwScreen"
 Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""MultiDock QR Pair"""; Flags: runhidden waituntilterminated; RunOnceId: "DelFwQr"
+Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""MultiDock Mirror Audio"""; Flags: runhidden waituntilterminated; RunOnceId: "DelFwMirrorAudio"
 Filename: "reg.exe"; Parameters: "add ""HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings"" /v ProxyEnable /t REG_DWORD /d 0 /f"; Flags: runhidden waituntilterminated; RunOnceId: "RestoreProxy"

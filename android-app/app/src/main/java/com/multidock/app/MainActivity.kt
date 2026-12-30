@@ -2,10 +2,12 @@ package com.multidock.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
@@ -15,6 +17,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -34,6 +37,7 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -82,10 +86,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var toggleBtn: Button
     private lateinit var codeDisplay: TextView
     private lateinit var codeHint: TextView
+    private lateinit var pairingSection: LinearLayout
+    private lateinit var connectedBanner: LinearLayout
+    private var forceShowPairing: Boolean = false
     private lateinit var gpDeviceStatus: TextView
     private lateinit var receiverOverlay: FrameLayout
     private lateinit var receiverDeviceHint: TextView
     private lateinit var screenStatusLabel: TextView
+    private lateinit var mirrorStatusLabel: TextView
+    private lateinit var mirrorToggleBtn: Button
     private lateinit var screenOverlay: FrameLayout
     private lateinit var screenImageView: ImageView
 
@@ -99,7 +108,26 @@ class MainActivity : AppCompatActivity() {
     private val screenStreaming = AtomicBoolean(false)
     private var screenThread: Thread? = null
     private var pendingScreenAutoOpen: Boolean = false
-    private var pendingScreenLandscape: Boolean = true
+
+    // Phone -> PC Gaming Mirror (MediaProjection H.264 60 FPS + Game Audio)
+    private var mirrorDarkMode: Boolean = true
+    private var mirrorAudioEnabled: Boolean = true
+    private var pendingMirrorResultCode: Int = Activity.RESULT_CANCELED
+    private var pendingMirrorData: Intent? = null
+
+    private val mediaProjectionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK && res.data != null) {
+            pendingMirrorResultCode = res.resultCode
+            pendingMirrorData = res.data
+            MultiDockService.upgradeForMediaProjection()
+            mirrorStatusLabel.text = "Conectando Modo Jogo ao PC..."
+            MultiDockService.sendEventToPc("screen", "mirror_request", JSONObject())
+        } else {
+            mirrorStatusLabel.text = "Permissão de captura cancelada."
+        }
+    }
 
     private val qrScannerLauncher = registerForActivityResult(ScanContract()) { result ->
         val raw = result.contents ?: return@registerForActivityResult
@@ -346,25 +374,49 @@ class MainActivity : AppCompatActivity() {
                 ContextCompat.startForegroundService(this, Intent(this, MultiDockService::class.java))
                 refreshStatusUi()
             }
+            val devAdb = runCatching {
+                android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1 &&
+                    (android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.ADB_ENABLED, 0) == 1 ||
+                        android.provider.Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) == 1)
+            }.getOrDefault(false)
+            MultiDockService.sendEventToPc(
+                "screen",
+                "economy_mode",
+                JSONObject().put("enabled", true).put("dev_mode", devAdb),
+            )
         } else {
             runCatching { stopLockTask() }
             insetsController.show(WindowInsetsCompat.Type.systemBars())
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             window.attributes = lp
+            MultiDockService.sendEventToPc(
+                "screen",
+                "economy_mode",
+                JSONObject().put("enabled", false).put("dev_mode", false),
+            )
         }
+    }
+
+    private fun cardBox(marginBottomDp: Int = 12): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = roundedBox(canvasColor, lineColor, 10)
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(marginBottomDp) }
     }
 
     private fun buildConnectionTab(): View {
         val scroll = ScrollView(this)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(24))
+            setPadding(dp(16), dp(14), dp(16), dp(22))
         }
 
-        col.addView(sectionLabel("SERVIÇO LOCAL"))
-        col.addView(itemTitle("Central MultiDock"))
-        col.addView(itemSub("Mantém o celular disponível para o computador na rede local ou cabo USB."))
+        val svcCard = cardBox()
+        svcCard.addView(sectionLabel("SERVIÇO"))
         toggleBtn = primaryButton("Ativar serviço") {
             if (MultiDockService.isRunning) {
                 stopService(Intent(this, MultiDockService::class.java))
@@ -373,18 +425,25 @@ class MainActivity : AppCompatActivity() {
             }
             toggleBtn.postDelayed({ refreshStatusUi() }, 250)
         }
-        col.addView(toggleBtn)
+        svcCard.addView(toggleBtn)
+        col.addView(svcCard)
 
-        col.addView(spacer(22))
-        col.addView(hairline())
-        col.addView(spacer(18))
+        connectedBanner = cardBox().apply { visibility = View.GONE }
+        connectedBanner.addView(sectionLabel("COMPUTADOR"))
+        connectedBanner.addView(itemTitle("Conectado ao PC"))
+        connectedBanner.addView(spacer(6))
+        connectedBanner.addView(secondaryButton("Trocar de computador") {
+            forceShowPairing = true
+            refreshStatusUi()
+        })
+        col.addView(connectedBanner)
 
-        col.addView(sectionLabel("PAREAMENTO"))
-        col.addView(itemTitle("Conectar ao computador"))
-        codeHint = itemSub("Escaneie o QR Code exibido no PC ou use o código de 6 dígitos.")
-        col.addView(codeHint)
+        pairingSection = cardBox()
+        pairingSection.addView(sectionLabel("PAREAMENTO"))
+        codeHint = itemSub("Escaneie o QR Code no PC ou gere um código.")
+        pairingSection.addView(codeHint)
 
-        col.addView(primaryButton("Escanear QR Code do PC") {
+        pairingSection.addView(primaryButton("Escanear QR Code do PC") {
             val opts = ScanOptions().apply {
                 setCaptureActivity(PortraitCaptureActivity::class.java)
                 setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -397,27 +456,27 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(12) }
+            ).apply { bottomMargin = dp(10) }
         })
 
         codeDisplay = TextView(this).apply {
             text = "— — —  — — —"
-            textSize = 30f
+            textSize = 28f
             typeface = fontDisplayBold
             fontFeatureSettings = "tnum"
             letterSpacing = 0.08f
             setTextColor(inkColor)
             gravity = Gravity.CENTER
-            background = roundedBox(canvasColor, lineColor, 6)
-            setPadding(dp(16), dp(18), dp(16), dp(18))
+            background = roundedBox(paperColor, lineColor, 7)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(12) }
+            ).apply { bottomMargin = dp(10) }
         }
-        col.addView(codeDisplay)
+        pairingSection.addView(codeDisplay)
 
-        col.addView(secondaryButton("Gerar código de pareamento") {
+        pairingSection.addView(secondaryButton("Gerar código de 6 dígitos") {
             if (!MultiDockService.isRunning) {
                 ContextCompat.startForegroundService(this, Intent(this, MultiDockService::class.java))
             }
@@ -426,20 +485,17 @@ class MainActivity : AppCompatActivity() {
                 val auth = MultiDockService.authManager ?: return@postDelayed
                 val code = auth.startPairingWindow()
                 codeDisplay.text = "${code.substring(0, 3)}  ${code.substring(3)}"
-                codeHint.text = "Válido por 2 minutos. Confirme na janela que aparecer."
+                codeHint.text = "Informe esse código no PC."
             }, 250)
         })
+        col.addView(pairingSection)
 
-        col.addView(spacer(22))
-        col.addView(hairline())
-        col.addView(spacer(16))
-
-        col.addView(sectionLabel("CABO USB"))
-        col.addView(itemTitle("Conexão com fio"))
-        col.addView(itemSub("Plugue um cabo de dados no PC, ative o Vínculo USB abaixo e clique em Conectar via USB no computador."))
-        col.addView(secondaryButton("Ativar Vínculo USB") {
+        val usbCard = cardBox(0)
+        usbCard.addView(sectionLabel("CABO USB"))
+        usbCard.addView(secondaryButton("Ativar Vínculo USB") {
             runCatching { startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)) }
         })
+        col.addView(usbCard)
 
         scroll.addView(col)
         return scroll
@@ -491,12 +547,12 @@ class MainActivity : AppCompatActivity() {
                     val ok = conn.responseCode in 200..299
                     runOnUiThread {
                         if (ok) {
-                            codeDisplay.text = "CONECTADO"
-                            codeHint.text = "Pareado automaticamente com $pcIp."
-                            Toast.makeText(this, "Pareado com o PC!", Toast.LENGTH_SHORT).show()
+                            forceShowPairing = false
+                            Toast.makeText(this, "Conectado ao PC!", Toast.LENGTH_SHORT).show()
+                            refreshStatusUi()
                         } else {
-                            codeHint.text = "QR expirado ou rejeitado (HTTP ${conn.responseCode})."
-                            Toast.makeText(this, "QR Code expirado. Atualize no PC.", Toast.LENGTH_SHORT).show()
+                            codeHint.text = "QR renovado no PC — escaneie novamente."
+                            Toast.makeText(this, "QR atualizado no PC. Escaneie novamente.", Toast.LENGTH_LONG).show()
                         }
                     }
                 } catch (e: Exception) {
@@ -762,14 +818,14 @@ class MainActivity : AppCompatActivity() {
         val scroll = ScrollView(this)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(24))
+            setPadding(dp(16), dp(14), dp(16), dp(22))
         }
 
-        col.addView(sectionLabel("RECEPTOR DEDICADO"))
-        col.addView(itemTitle("Modo tela preta bloqueada"))
-        gpDeviceStatus = itemSub("Aguardando controle Bluetooth pareado...")
-        col.addView(gpDeviceStatus)
-        col.addView(primaryButton("Ativar Modo Receptor") {
+        val recCard = cardBox()
+        recCard.addView(sectionLabel("RECEPTOR"))
+        gpDeviceStatus = itemSub("Aguardando controle...")
+        recCard.addView(gpDeviceStatus)
+        recCard.addView(primaryButton("Ativar Modo Receptor") {
             setReceiverMode(true)
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -777,7 +833,7 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(10) }
         })
-        col.addView(secondaryButton("Ativar Controle USB-C (Vibração Direta)") {
+        recCard.addView(secondaryButton("Conectar Controle USB-C") {
             if (!MultiDockService.isRunning) {
                 ContextCompat.startForegroundService(this, Intent(this, MultiDockService::class.java))
             }
@@ -793,12 +849,10 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Serviço iniciando, tente novamente.", Toast.LENGTH_SHORT).show()
             }
         })
+        col.addView(recCard)
 
-        col.addView(spacer(22))
-        col.addView(hairline())
-        col.addView(spacer(16))
-
-        col.addView(sectionLabel("CALIBRAÇÃO"))
+        val calCard = cardBox(0)
+        calCard.addView(sectionLabel("CALIBRAÇÃO"))
         val dzLabel = TextView(this).apply {
             text = "Zona morta (anti-drift): ${(gpDeadzone * 100).toInt()}%"
             textSize = 13f
@@ -841,24 +895,24 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        col.addView(dzLabel)
-        col.addView(dzBar)
-        col.addView(sensLabel)
-        col.addView(sensBar)
-        col.addView(spacer(10))
-        col.addView(settingSwitch("Inverter eixo Y (analógico direito)", gpInvertRightY) {
+        calCard.addView(dzLabel)
+        calCard.addView(dzBar)
+        calCard.addView(sensLabel)
+        calCard.addView(sensBar)
+        calCard.addView(spacer(10))
+        calCard.addView(settingSwitch("Inverter eixo Y direito", gpInvertRightY) {
             gpInvertRightY = it
             saveGamepadPrefs()
         })
-        col.addView(settingSwitch("Layout Nintendo (A↔B / X↔Y)", gpSwapNintendo) {
+        calCard.addView(settingSwitch("Layout Nintendo (A↔B / X↔Y)", gpSwapNintendo) {
             gpSwapNintendo = it
             saveGamepadPrefs()
         })
-        col.addView(settingSwitch("Gatilho rápido (Hair-Trigger LT/RT)", gpHairTrigger) {
+        calCard.addView(settingSwitch("Gatilho rápido (LT/RT)", gpHairTrigger) {
             gpHairTrigger = it
             saveGamepadPrefs()
         })
-        col.addView(settingSwitch("Mira por Giroscópio (Gyro → Analógico Dir.)", gpGyroEnabled) {
+        calCard.addView(settingSwitch("Mira por giroscópio", gpGyroEnabled) {
             gpGyroEnabled = it
             saveGamepadPrefs()
             updateGyroRegistration()
@@ -883,12 +937,13 @@ class MainActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(sb: SeekBar?) {}
             })
         }
-        col.addView(gyroSensLabel)
-        col.addView(gyroSensBar)
-        col.addView(settingSwitch("Modo compatibilidade (Teclado/iCade → Gamepad)", gpCompatKeyboard) {
+        calCard.addView(gyroSensLabel)
+        calCard.addView(gyroSensBar)
+        calCard.addView(settingSwitch("Modo compatibilidade", gpCompatKeyboard) {
             gpCompatKeyboard = it
             saveGamepadPrefs()
         })
+        col.addView(calCard)
 
         scroll.addView(col)
         return scroll
@@ -898,54 +953,132 @@ class MainActivity : AppCompatActivity() {
         val scroll = ScrollView(this)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(24))
+            setPadding(dp(16), dp(14), dp(16), dp(22))
         }
 
-        col.addView(sectionLabel("SEGUNDA TELA"))
-        col.addView(itemTitle("Monitor estendido do PC"))
-        screenStatusLabel = itemSub("Toque abaixo para conectar o celular como tela do computador.")
-        col.addView(screenStatusLabel)
-
-        col.addView(primaryButton("Iniciar 2ª Tela (Horizontal)") {
-            requestStartScreen(landscape = true)
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(10) }
+        val mirrorCard = cardBox()
+        mirrorCard.addView(sectionLabel("MODO JOGO"))
+        mirrorStatusLabel = itemSub("Parado")
+        mirrorCard.addView(mirrorStatusLabel)
+        mirrorCard.addView(settingSwitch("Transmitir áudio para o PC", mirrorAudioEnabled) {
+            mirrorAudioEnabled = it
         })
+        mirrorCard.addView(spacer(8))
+        mirrorToggleBtn = primaryButton("Iniciar Modo Jogo") {
+            val streamer = MultiDockService.phoneMirrorStreamer
+            if (streamer != null && streamer.isRunning) {
+                streamer.stop()
+                applyMirrorBrightness(false)
+                refreshMirrorUi()
+            } else {
+                requestStartPhoneMirror()
+            }
+        }
+        mirrorCard.addView(mirrorToggleBtn)
+        col.addView(mirrorCard)
 
-        col.addView(secondaryButton("Iniciar 2ª Tela (Vertical)") {
-            requestStartScreen(landscape = false)
+        val scrCard = cardBox(0)
+        scrCard.addView(sectionLabel("2ª TELA"))
+        screenStatusLabel = itemSub("Parada")
+        scrCard.addView(screenStatusLabel)
+        scrCard.addView(primaryButton("Iniciar 2ª Tela") {
+            requestStartScreen()
         })
+        col.addView(scrCard)
 
         scroll.addView(col)
         return scroll
     }
 
-    private fun requestStartScreen(landscape: Boolean) {
+    private fun applyMirrorBrightness(dim: Boolean) {
+        val lp = window.attributes
+        if (dim) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            lp.screenBrightness = 0.01f
+        } else if (!receiverModeActive && !screenStreaming.get()) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        } else if (!receiverModeActive) {
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+        window.attributes = lp
+    }
+
+    private fun refreshMirrorUi() {
+        val active = MultiDockService.phoneMirrorStreamer?.isRunning == true
+        mirrorToggleBtn.text = if (active) "Parar Modo Jogo" else "Iniciar Modo Jogo"
+        mirrorToggleBtn.background = if (active) {
+            roundedBox(accentColor, Color.TRANSPARENT, 6)
+        } else {
+            pressableButtonBg(canvasColor, Color.parseColor("#2B354A"), 6)
+        }
+        mirrorStatusLabel.text = if (active) "Ativo" else "Parado"
+    }
+
+    private fun requestStartPhoneMirror() {
+        if (!MultiDockService.isRunning) {
+            Toast.makeText(this, "Ative o serviço na aba Conexão primeiro.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            Toast.makeText(
+                this,
+                "Ative 'Sobrepor a outros apps' para o ícone flutuante e o Modo Economia funcionarem dentro dos jogos.",
+                Toast.LENGTH_LONG,
+            ).show()
+            runCatching {
+                startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    )
+                )
+            }
+            return
+        }
+        if (mirrorAudioEnabled &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
+        }
+        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
+    }
+
+    private fun requestStartScreen() {
         if (!MultiDockService.isRunning) {
             Toast.makeText(this, "Ative o serviço na aba Conexão primeiro.", Toast.LENGTH_SHORT).show()
             return
         }
         val existingUrl = MultiDockService.activeScreenUrl
         if (!existingUrl.isNullOrBlank()) {
-            openScreenViewer(existingUrl, landscape = landscape)
+            openScreenViewer(existingUrl)
             return
         }
         pendingScreenAutoOpen = true
-        pendingScreenLandscape = landscape
         screenStatusLabel.text = "Conectando ao monitor do PC..."
         val dm = resources.displayMetrics
-        val longSide = maxOf(dm.widthPixels, dm.heightPixels)
-        val shortSide = minOf(dm.widthPixels, dm.heightPixels)
-        val reqW = if (landscape) longSide else shortSide
-        val reqH = if (landscape) shortSide else longSide
         MultiDockService.sendEventToPc(
             "screen",
             "connect",
-            JSONObject().put("phone_w", reqW).put("phone_h", reqH).put("fps", 30),
+            JSONObject().put("phone_w", dm.widthPixels).put("phone_h", dm.heightPixels),
         )
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (screenStreaming.get()) {
+            screenOverlay.postDelayed({
+                if (screenStreaming.get()) {
+                    val dm = resources.displayMetrics
+                    MultiDockService.sendEventToPc(
+                        "screen",
+                        "resize",
+                        JSONObject().put("phone_w", dm.widthPixels).put("phone_h", dm.heightPixels),
+                    )
+                }
+            }, 140)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1003,13 +1136,9 @@ class MainActivity : AppCompatActivity() {
         return overlay
     }
 
-    private fun openScreenViewer(url: String, landscape: Boolean) {
+    private fun openScreenViewer(url: String) {
         closeScreenViewer()
-        requestedOrientation = if (landscape) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val insets = WindowCompat.getInsetsController(window, window.decorView)
         insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -1105,6 +1234,12 @@ class MainActivity : AppCompatActivity() {
         refreshStatusUi()
         updateGyroRegistration()
 
+        MultiDockService.connectionListener = { count ->
+            runOnUiThread {
+                if (count > 0) forceShowPairing = false
+                refreshStatusUi()
+            }
+        }
         MultiDockService.pairConfirmListener = { clientName, code, callback ->
             runOnUiThread {
                 val formatted = "${code.substring(0, 3)} ${code.substring(3)}"
@@ -1131,16 +1266,54 @@ class MainActivity : AppCompatActivity() {
                 screenStatusLabel.text = if (!url.isNullOrBlank()) {
                     "Conectado: $mon"
                 } else {
-                    "Toque abaixo para conectar o celular como tela do computador."
+                    "A orientação acompanha automaticamente o giro do celular."
                 }
                 if (!url.isNullOrBlank() && pendingScreenAutoOpen) {
                     pendingScreenAutoOpen = false
-                    openScreenViewer(url, landscape = pendingScreenLandscape)
+                    openScreenViewer(url)
                 } else if (url.isNullOrBlank() && screenStreaming.get()) {
                     closeScreenViewer()
                 }
             }
         }
+        MultiDockService.mirrorReadyListener = { pcIp, audioPort, audioToken, maxLongSide, bitrateBps ->
+            runOnUiThread {
+                val data = pendingMirrorData
+                val rc = pendingMirrorResultCode
+                if (rc == Activity.RESULT_OK && data != null) {
+                    pendingMirrorData = null
+                    pendingMirrorResultCode = Activity.RESULT_CANCELED
+                    val ok = MultiDockService.phoneMirrorStreamer?.start(
+                        resultCode = rc,
+                        data = data,
+                        pcIp = pcIp,
+                        audioPort = audioPort,
+                        audioTokenHex = audioToken,
+                        withAudio = mirrorAudioEnabled,
+                        maxLongSide = maxLongSide,
+                        bitrateBps = bitrateBps,
+                    ) == true
+                    if (ok) {
+                        // Minimize MultiDock to the Home screen so the user can launch their game right away
+                        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                            addCategory(Intent.CATEGORY_HOME)
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        }
+                        runCatching { startActivity(homeIntent) }
+                    } else {
+                        Toast.makeText(this, "Não foi possível iniciar a captura de tela.", Toast.LENGTH_SHORT).show()
+                    }
+                    refreshMirrorUi()
+                }
+            }
+        }
+        MultiDockService.mirrorStoppedListener = {
+            runOnUiThread {
+                applyMirrorBrightness(false)
+                refreshMirrorUi()
+            }
+        }
+        refreshMirrorUi()
         val activeUrl = MultiDockService.activeScreenUrl
         if (!activeUrl.isNullOrBlank()) {
             screenStatusLabel.text = "Pronto para exibir: ${MultiDockService.activeScreenMonitor}"
@@ -1148,8 +1321,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        MultiDockService.connectionListener = null
         MultiDockService.pairConfirmListener = null
         MultiDockService.screenStateListener = null
+        MultiDockService.mirrorReadyListener = null
+        MultiDockService.mirrorStoppedListener = null
         sensorManager?.unregisterListener(gyroListener)
         closeScreenViewer()
         super.onStop()
@@ -1377,14 +1553,28 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshStatusUi() {
         val active = MultiDockService.isRunning
-        statusLabel.text = if (active) "ONLINE" else "OFF"
-        statusLabel.setTextColor(if (active) okColor else mutedColor)
+        val connected = active && MultiDockService.connectedClients > 0
+        statusLabel.text = when {
+            connected -> "CONECTADO"
+            active -> "ATIVO"
+            else -> "OFF"
+        }
+        statusLabel.setTextColor(if (connected || active) okColor else mutedColor)
         toggleBtn.text = if (active) "Desativar serviço" else "Ativar serviço"
         toggleBtn.background = if (active) {
             roundedBox(accentColor, Color.TRANSPARENT, 6)
         } else {
             pressableButtonBg(canvasColor, lineColor, 6)
         }
+
+        if (!connected) {
+            forceShowPairing = false
+            codeDisplay.text = "— — —  — — —"
+            codeHint.text = "Escaneie o QR Code no PC ou gere um código."
+        }
+        val showPair = !connected || forceShowPairing
+        pairingSection.visibility = if (showPair) View.VISIBLE else View.GONE
+        connectedBanner.visibility = if (connected && !forceShowPairing) View.VISIBLE else View.GONE
     }
 
     private fun selectTab(idx: Int) {
@@ -1439,7 +1629,7 @@ class MainActivity : AppCompatActivity() {
         typeface = fontDisplaySemi
         letterSpacing = 0.01f
         setTextColor(Color.WHITE)
-        background = pressableButtonBg(canvasColor, Color.parseColor("#2B354A"), 6)
+        background = pressableButtonBg(paperColor, Color.parseColor("#2B354A"), 6)
         setPadding(dp(16), dp(12), dp(16), dp(12))
         setOnClickListener { onClick() }
     }
@@ -1450,7 +1640,7 @@ class MainActivity : AppCompatActivity() {
         textSize = 13.5f
         typeface = fontDisplaySemi
         setTextColor(inkColor)
-        background = pressableButtonBg(canvasColor, lineColor, 6)
+        background = pressableButtonBg(paperColor, lineColor, 6)
         setPadding(dp(12), dp(10), dp(12), dp(10))
         setOnClickListener { onClick() }
     }
