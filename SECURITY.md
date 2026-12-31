@@ -1,32 +1,33 @@
 # Política de Segurança — MultiDock
 
-## Modelo de Ameaças
+## Versões Suportadas
 
-O MultiDock expõe recursos sensíveis do smartphone (rede/internet, rádio Bluetooth, áudio, entrada HID, gamepad e tela) para um PC. Por isso, o projeto adota **segurança por padrão**:
+| Versão | Suporte de Segurança |
+| :--- | :---: |
+| `1.2.x` | ✅ Suportada |
+| `< 1.2` | ❌ Atualize para a versão mais recente |
 
-1. **Autenticação obrigatória**:
-   - O pareamento inicial usa **QR Code de uso único** (validade de 2 min) ou **código de 6 dígitos** (validade de 2 min, máximo 3 tentativas, confirmação explícita na tela do celular), emitindo um token criptográfico aleatório de **256 bits**.
-   - O handshake WebSocket usa desafio-resposta **HMAC-SHA256** (`auth.challenge` → `auth.response` → `auth.ok`), evitando replay e transmissão do segredo em texto plano.
-   - O proxy HTTP/CONNECT (`:8766`) exige cabeçalho `Proxy-Authorization: Basic` validado em tempo constante (`hmac.compare_digest` / `MessageDigest.isEqual`).
-   - Os streams de áudio UDP (`:8767`) e 2ª tela MJPEG (`:8768`) exigem tokens efêmeros gerados por sessão.
-2. **Isolamento de rede no PC**:
-   - O painel local do MultiDock faz bind exclusivamente em `127.0.0.1` por padrão.
-   - A API local exige cabeçalho anti-CSRF (`X-MultiDock-Session`, token efêmero gerado ao iniciar) para ações mutáveis.
-3. **Fronteiras de confiança**:
-   - Mensagens WebSocket maiores que `64 KiB` são rejeitadas.
-   - Apenas módulos e ações registrados na allowlist são despachados.
-   - O proxy Android bloqueia por padrão conexões para endereços loopback/link-local (`127.0.0.0/8`, `169.254.0.0/16`, `::1`) para evitar abuso como SSRF interno.
-   - Comandos `adb` são executados sem shell (`subprocess` com lista de argumentos) e seriais são validados por regex estrita.
+## Princípios de Segurança
 
-## Boas Práticas ao Usar
+O MultiDock foi projetado para operar exclusivamente na sua rede local ou via cabo USB:
 
-- Prefira o modo **Cabo USB (Vínculo USB / RNDIS)** em redes Wi-Fi públicas ou não confiáveis.
-- Nunca faça commit de arquivos `.env`, keystores (`.jks`/`.keystore`), `keystore.properties` ou tokens no Git.
+- **Pareamento explícito:** toda conexão exige aprovação via QR Code temporário de uso único ou código de 6 dígitos confirmado diretamente no celular.
+- **Sem servidores externos:** nenhum dado, credencial, áudio ou imagem de tela é enviado para a internet ou para serviços de terceiros.
+- **Isolamento local:** o painel do computador aceita conexões apenas da própria máquina e todos os fluxos entre celular e PC exigem autenticação por sessão.
+
+### Boas práticas recomendadas
+
+- Em redes Wi-Fi públicas ou compartilhadas, prefira usar conexão via **cabo USB**.
+- Mantenha o MultiDock atualizado para a versão mais recente disponível em [Releases](https://github.com/ZaRin616/MultiDock/releases/latest) e verifique os arquivos com `SHA256SUMS.txt`.
 
 ## Reportando Vulnerabilidades
 
-Se encontrar uma falha de segurança, **não abra uma issue pública**. Reporte de forma privada pelo recurso *GitHub Security Advisories* do repositório com:
+Se você identificar qualquer problema de segurança, **não abra uma issue pública**.
 
-- Descrição da vulnerabilidade e impacto.
+Envie um relato privado utilizando o recurso **GitHub Security Advisories** deste repositório contendo:
+
+- Descrição clara do problema e possível impacto.
 - Passos mínimos para reprodução.
-- Versão/commit afetado.
+- Versão do MultiDock e sistema operacional (Windows / Android).
+
+Analisaremos o relato o mais rápido possível e coordenaremos a correção antes de qualquer divulgação pública.
