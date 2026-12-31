@@ -20,8 +20,8 @@ android {
         applicationId = "com.multidock.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -62,4 +62,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("org.java-websocket:Java-WebSocket:1.5.7")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    implementation("org.conscrypt:conscrypt-android:2.5.2")
 }

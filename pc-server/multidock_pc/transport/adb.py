@@ -238,7 +238,7 @@ class AdbBridge:
         mirror_h: int = 0,
         serial: str | None = None,
     ) -> bool:
-        """Inject tap or swipe from PC Modo Jogo canvas into Android via ADB."""
+        """Inject tap or swipe from PC Modo Dock canvas into Android via ADB."""
         target = serial or await self.find_online_serial(try_mdns=False)
         if not target:
             return False

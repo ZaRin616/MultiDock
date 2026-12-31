@@ -20,8 +20,8 @@ Baixe os instaladores prontos na página de [Releases](https://github.com/ZaRin6
 
 | Plataforma | Arquivo | Requisitos |
 | :--- | :--- | :--- |
-| **Windows (64-bit)** | `MultiDock-Setup-1.1.0-x64.exe` | Windows 10 ou 11 (inclui drivers e ferramentas necessárias) |
-| **Android** | `MultiDock-1.1.0-release.apk` | Android 8.0 ou superior (sem root) |
+| **Windows (64-bit)** | `MultiDock-Setup-1.2.0-x64.exe` | Windows 10 ou 11 (inclui drivers e ferramentas necessárias) |
+| **Android** | `MultiDock-1.2.0-release.apk` | Android 8.0 ou superior (sem root) |
 
 > **Aviso do Windows SmartScreen:** por ser um projeto open-source independente sem assinatura comercial, o Windows pode exibir *"O Windows protegeu o computador"*. Clique em **Mais informações** → **Executar assim mesmo**. A integridade de todos os arquivos pode ser verificada via `SHA256SUMS.txt`.
 
@@ -31,7 +31,7 @@ Baixe os instaladores prontos na página de [Releases](https://github.com/ZaRin6
 
 | Módulo | O que oferece |
 | :--- | :--- |
-| **Modo Jogo (Celular → PC)** | Projeta jogos e aplicativos do celular no monitor do PC em **60 FPS por hardware (H.264)** com áudio interno do jogo em tempo real, tela cheia sem bordas e **Modo Economia** com ícone flutuante discreto. |
+| **Modo Dock (Celular → PC / TV / Projetor)** | Projeta a tela e o áudio do celular em **60 FPS por hardware (H.264)** para o monitor do PC, Smart TVs, TV Boxes, projetores ou qualquer navegador na rede, com tela cheia sem bordas e **Modo Economia** discreto. |
 | **2ª Tela Estendida (PC → Celular)** | Estende a área de trabalho do Windows para o celular em um toque, com rotação automática conforme a orientação do aparelho e suporte a toque direto na tela. |
 | **Gamepad Xbox 360** | Emula até **4 controles Xbox 360** simultâneos no Windows com mapeamento visual completo de botões e eixos, zona morta, sensibilidade, mira por giroscópio, gatilho rápido, vibração dual-motor e **Modo Receptor** com tela bloqueada. |
 | **Áudio** | Transmite o áudio do Windows para o celular ou fone Bluetooth via UDP de baixa latência, com controle de buffer e qualidade. |
@@ -47,9 +47,9 @@ O MultiDock funciona normalmente no Wi-Fi ou cabo USB para qualquer usuário, se
 
 Caso o aparelho esteja com **Depuração USB** ou **Depuração por Wi-Fi** ativa, o MultiDock detecta automaticamente e habilita recursos adicionais:
 
-- **Desligamento físico da tela no Modo Economia e Modo Receptor:** apaga 100% o painel do celular mantendo o jogo em 60 FPS no monitor do PC (basta apertar **Volume** ou **Power** no celular — ou clicar em **Acender Tela** no PC — para reativar).
-- **Qualidade Full HD 1080p / 16 Mbps no cabo USB:** aumenta automaticamente a resolução e taxa de bits do Modo Jogo via túnel USB direto.
-- **Interação direta pelo PC:** clique e arraste na janela do Modo Jogo no computador para controlar menus e aplicativos do celular.
+- **Desligamento físico da tela no Modo Economia e Modo Receptor:** apaga 100% o painel do celular mantendo a imagem em 60 FPS no PC, TV ou projetor (inclusive direto pelo celular via Depuração por Wi-Fi local, sem precisar de PC; basta apertar **Volume** ou **Power** para reativar).
+- **Qualidade Full HD 1080p / 16 Mbps no cabo USB:** aumenta automaticamente a resolução e taxa de bits do Modo Dock via túnel USB direto.
+- **Interação direta pelo PC:** clique e arraste na janela do Modo Dock no computador para controlar menus e aplicativos do celular.
 - **Descoberta automática via mDNS:** localiza a Depuração por Wi-Fi na rede local sem precisar digitar IP ou porta manualmente.
 
 ---

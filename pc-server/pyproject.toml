@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "multidock-pc"
-version = "1.1.0"
+version = "1.2.0"
 description = "Transform an Android phone into a modular PC connectivity & peripheral hub."
 requires-python = ">=3.10"
 license = { text = "MIT" }

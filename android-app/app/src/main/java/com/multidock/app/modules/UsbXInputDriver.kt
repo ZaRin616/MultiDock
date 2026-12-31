@@ -59,9 +59,6 @@ class UsbXInputDriver(private val context: Context) {
                         openDevice(dev)
                     }
                 }
-                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
-                    scanAndConnect(requestPermission = true)
-                }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     closeConnection()
                 }
@@ -73,7 +70,6 @@ class UsbXInputDriver(private val context: Context) {
         if (!receiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(ACTION_USB_PERMISSION)
-                addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
                 addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -84,7 +80,10 @@ class UsbXInputDriver(private val context: Context) {
             }
             receiverRegistered = true
         }
-        scanAndConnect(requestPermission = true)
+    }
+
+    fun releaseForAndroidGames() {
+        closeConnection()
     }
 
     fun scanAndConnect(requestPermission: Boolean = true): Boolean {

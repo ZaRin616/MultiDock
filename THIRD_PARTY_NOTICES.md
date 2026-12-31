@@ -26,3 +26,5 @@ MultiDock includes or depends on the following open-source projects and fonts. W
 - **AndroidX Core / AppCompat** — Apache License 2.0
 - **Java-WebSocket** — MIT License
 - **ZXing Android Embedded** — Apache License 2.0
+- **libadb-android** — GPL-3.0 / Apache License 2.0
+- **Conscrypt** — Apache License 2.0 — Google LLC

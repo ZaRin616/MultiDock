@@ -31,6 +31,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -71,9 +72,15 @@ class PhoneMirrorStreamer(private val context: Context) {
     private var curEncW: Int = 0
     private var curEncH: Int = 0
     private var displayListenerRegistered = false
+    private var webCastServer: WebCastServer? = null
+    var isWebCastActive: Boolean = false
+        private set
 
-    // Floating MultiDock icon -> collapses to thin red edge handle in Modo Economia (fullscreen transparent 0.0f + system brightness 0)
+    // Floating MultiDock circular bubble (half-tucked on right edge) -> unfolds like a pocketknife into Modo Dock menu
     private var economyModeActive: Boolean = false
+    private var ultraEconomySelected: Boolean = false
+    private var showingEconomyChoice: Boolean = false
+    private var showingUltraGuide: Boolean = false
     private var menuExpanded: Boolean = false
     private var brightnessOverlay: View? = null
     private var overlayRoot: LinearLayout? = null
@@ -82,12 +89,16 @@ class PhoneMirrorStreamer(private val context: Context) {
     private var savedBrightnessMode: Int? = null
     private var savedBrightnessValue: Int? = null
     private var wakeReceiverRegistered: Boolean = false
+    private var lastWakeMs: Long = 0L
 
     private val wakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             if (!running.get() || !economyModeActive) return
             val act = intent?.action ?: return
             if (act == Intent.ACTION_SCREEN_ON || act == "android.media.VOLUME_CHANGED_ACTION") {
+                val now = System.currentTimeMillis()
+                if (now - lastWakeMs < 500L) return
+                lastWakeMs = now
                 exitEconomyMode(openMenu = true)
             }
         }
@@ -96,11 +107,14 @@ class PhoneMirrorStreamer(private val context: Context) {
     fun exitEconomyMode(openMenu: Boolean = true) {
         mainHandler.post {
             if (!running.get()) return@post
-            val wasEconomy = economyModeActive
+            val wasUltra = economyModeActive && ultraEconomySelected
             economyModeActive = false
+            ultraEconomySelected = false
+            showingEconomyChoice = false
+            showingUltraGuide = false
             menuExpanded = openMenu
             applySystemMinBrightness(false)
-            if (wasEconomy) {
+            if (wasUltra) {
                 notifyEconomyModeToPc(false)
             }
             renderFloatingOverlay()
@@ -149,8 +163,11 @@ class PhoneMirrorStreamer(private val context: Context) {
         withAudio: Boolean,
         maxLongSide: Int = 1280,
         bitrateBps: Int = 6_000_000,
+        webCastMode: Boolean = false,
     ): Boolean {
         stop()
+        // Release any exclusive USB-C gamepad claim so Android games (e.g. GTA) receive controller input
+        MultiDockService.usbXInputDriver?.releaseForAndroidGames()
         curMaxLongSide = maxLongSide
         curBitrateBps = bitrateBps
 
@@ -166,6 +183,18 @@ class PhoneMirrorStreamer(private val context: Context) {
             },
             mainHandler,
         )
+
+        if (webCastMode) {
+            val srv = WebCastServer(context)
+            if (!srv.start()) {
+                stop()
+                return false
+            }
+            webCastServer = srv
+            isWebCastActive = true
+        } else {
+            isWebCastActive = false
+        }
 
         running.set(true)
         economyModeActive = false
@@ -197,8 +226,10 @@ class PhoneMirrorStreamer(private val context: Context) {
             }
         }
 
-        if (withAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pcIp.isNotBlank() && audioTokenHex.length == 16) {
-            startGameAudioCapture(mp, pcIp, audioPort, hexToBytes(audioTokenHex))
+        val canSendPcAudio = pcIp.isNotBlank() && audioTokenHex.length == 16
+        if (withAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && (canSendPcAudio || webCastMode)) {
+            val tok = if (canSendPcAudio) hexToBytes(audioTokenHex) else ByteArray(8)
+            startGameAudioCapture(mp, pcIp, audioPort, tok, sendUdp = canSendPcAudio)
         }
 
         mainHandler.post { renderFloatingOverlay() }
@@ -263,13 +294,20 @@ class PhoneMirrorStreamer(private val context: Context) {
     }
 
     private fun notifyEconomyModeToPc(enabled: Boolean) {
+        val devAdb = isDeveloperAdbEnabled()
         MultiDockService.sendEventToPc(
             "screen",
             "economy_mode",
             JSONObject()
                 .put("enabled", enabled)
-                .put("dev_mode", isDeveloperAdbEnabled()),
+                .put("dev_mode", devAdb),
         )
+        // On-device Wireless ADB fallback (works even without PC connected!)
+        if (LocalAdbClient.isPaired(context) && (devAdb || !enabled)) {
+            if (MultiDockService.connectedClients == 0 || !enabled) {
+                LocalAdbClient.setScreenPower(context, enabled)
+            }
+        }
     }
 
     private fun removeFloatingOverlay() {
@@ -327,7 +365,7 @@ class PhoneMirrorStreamer(private val context: Context) {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = if (economyModeActive && !menuExpanded) 0 else dp(10)
+            x = if (menuExpanded) dp(10) else 0
             y = overlayAnchorY
             screenBrightness = when {
                 economyModeActive && !menuExpanded -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF
@@ -339,97 +377,208 @@ class PhoneMirrorStreamer(private val context: Context) {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
         }
 
         if (menuExpanded) {
             val panel = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                background = roundedBg(Color.argb(238, 7, 10, 19), Color.parseColor("#2B354A"), 10)
+                background = roundedBg(Color.argb(242, 7, 10, 19), Color.parseColor("#2B354A"), 10)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
             }
-            val title = TextView(context).apply {
-                text = if (economyModeActive) "MODO ECONOMIA ATIVO" else "MODO JOGO"
-                textSize = 11f
-                typeface = Typeface.DEFAULT_BOLD
-                letterSpacing = 0.06f
-                setTextColor(Color.parseColor("#9BA3B4"))
-                setPadding(0, 0, 0, dp(8))
-            }
-            val primaryAction = TextView(context).apply {
-                text = if (economyModeActive) "Desativar Modo Economia" else "Ativar Modo Economia"
-                textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                background = roundedBg(Color.parseColor("#FF002C"), Color.TRANSPARENT, 6)
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                setOnClickListener {
-                    economyModeActive = !economyModeActive
-                    menuExpanded = false
-                    applySystemMinBrightness(economyModeActive)
-                    notifyEconomyModeToPc(economyModeActive)
-                    renderFloatingOverlay()
-                }
-            }
-            val writeSettingsAction = if (!Settings.System.canWrite(context)) {
-                TextView(context).apply {
-                    text = "Liberar brilho mínimo (0%)"
-                    textSize = 12f
+            if (showingUltraGuide) {
+                val guideTitle = TextView(context).apply {
+                    text = "ULTRA ECONOMIA"
+                    textSize = 11.5f
                     typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.parseColor("#FFB4C0"))
+                    letterSpacing = 0.06f
+                    setTextColor(Color.WHITE)
+                    setPadding(0, 0, 0, dp(6))
+                }
+                val guideBody = TextView(context).apply {
+                    text = "Apaga 100% a tela mantendo a transmissão.\n\nRequer:\n1. Opções do desenvolvedor ativas\n2. Depuração por Wi-Fi → Parear dispositivo com código de pareamento\n3. Digitar os 6 dígitos na notificação do MultiDock"
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#D1D5DB"))
+                    maxWidth = dp(240)
+                    setPadding(0, 0, 0, dp(10))
+                }
+                val okBtn = TextView(context).apply {
+                    text = "OK, aguardar código"
+                    textSize = 13f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER
-                    background = roundedBg(Color.parseColor("#1A0D12"), Color.parseColor("#FF002C"), 6)
-                    setPadding(dp(14), dp(8), dp(14), dp(8))
+                    background = roundedBg(Color.parseColor("#FF002C"), Color.TRANSPARENT, 6)
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    setOnClickListener {
+                        LocalAdbClient.startPairingWatch(context)
+                        showingUltraGuide = false
+                        showingEconomyChoice = false
+                        menuExpanded = false
+                        renderFloatingOverlay()
+                    }
+                }
+                val backBtn = TextView(context).apply {
+                    text = "Voltar"
+                    textSize = 11.5f
+                    setTextColor(Color.parseColor("#9BA3B4"))
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(8), dp(8), dp(2))
+                    setOnClickListener {
+                        showingUltraGuide = false
+                        renderFloatingOverlay()
+                    }
+                }
+                panel.addView(guideTitle)
+                panel.addView(guideBody)
+                panel.addView(okBtn)
+                panel.addView(backBtn)
+            } else if (showingEconomyChoice) {
+                val choiceTitle = TextView(context).apply {
+                    text = "ESCOLHER ECONOMIA"
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    letterSpacing = 0.06f
+                    setTextColor(Color.parseColor("#9BA3B4"))
+                    setPadding(0, 0, 0, dp(8))
+                }
+                val normalBtn = TextView(context).apply {
+                    text = "Economia"
+                    textSize = 13f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    background = roundedBg(Color.parseColor("#111622"), Color.parseColor("#2B354A"), 6)
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    setOnClickListener {
+                        economyModeActive = true
+                        ultraEconomySelected = false
+                        showingEconomyChoice = false
+                        menuExpanded = false
+                        applySystemMinBrightness(true)
+                        renderFloatingOverlay()
+                    }
+                }
+                val ultraBtn = TextView(context).apply {
+                    text = "Ultra Economia"
+                    textSize = 13f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    background = roundedBg(Color.parseColor("#FF002C"), Color.TRANSPARENT, 6)
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     ).apply { topMargin = dp(8) }
                     setOnClickListener {
-                        menuExpanded = false
-                        renderFloatingOverlay()
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                                    Uri.parse("package:${context.packageName}"),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
+                        val readyLocal = LocalAdbClient.isPaired(context)
+                        val readyPc = MultiDockService.connectedClients > 0 && isDeveloperAdbEnabled()
+                        if (readyLocal || readyPc) {
+                            economyModeActive = true
+                            ultraEconomySelected = true
+                            showingEconomyChoice = false
+                            menuExpanded = false
+                            applySystemMinBrightness(true)
+                            notifyEconomyModeToPc(true)
+                            renderFloatingOverlay()
+                        } else {
+                            showingUltraGuide = true
+                            renderFloatingOverlay()
                         }
                     }
                 }
-            } else {
-                null
-            }
-            val stopAction = TextView(context).apply {
-                text = "Parar Modo Jogo"
-                textSize = 12.5f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#E4E6EC"))
-                gravity = Gravity.CENTER
-                background = roundedBg(Color.parseColor("#111622"), Color.parseColor("#2B354A"), 6)
-                setPadding(dp(14), dp(9), dp(14), dp(9))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(8) }
-                setOnClickListener { stop() }
-            }
-            val closeAction = TextView(context).apply {
-                text = if (economyModeActive) "Recolher linha" else "Fechar"
-                textSize = 11.5f
-                setTextColor(Color.parseColor("#9BA3B4"))
-                gravity = Gravity.CENTER
-                setPadding(dp(8), dp(8), dp(8), dp(2))
-                setOnClickListener {
-                    menuExpanded = false
-                    renderFloatingOverlay()
+                val backBtn = TextView(context).apply {
+                    text = "Voltar"
+                    textSize = 11.5f
+                    setTextColor(Color.parseColor("#9BA3B4"))
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(8), dp(8), dp(2))
+                    setOnClickListener {
+                        showingEconomyChoice = false
+                        renderFloatingOverlay()
+                    }
                 }
+                panel.addView(choiceTitle)
+                panel.addView(normalBtn)
+                panel.addView(ultraBtn)
+                panel.addView(backBtn)
+            } else {
+                val title = TextView(context).apply {
+                    text = "MODO DOCK"
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    letterSpacing = 0.06f
+                    setTextColor(Color.parseColor("#9BA3B4"))
+                    setPadding(0, 0, 0, dp(8))
+                }
+                val toggleBtn = TextView(context).apply {
+                    text = if (economyModeActive) "Desativar economia" else "Ativar economia"
+                    textSize = 13f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    background = roundedBg(Color.parseColor("#FF002C"), Color.TRANSPARENT, 6)
+                    setPadding(dp(22), dp(10), dp(22), dp(10))
+                    setOnClickListener {
+                        if (economyModeActive) {
+                            exitEconomyMode(openMenu = false)
+                        } else {
+                            showingEconomyChoice = true
+                            renderFloatingOverlay()
+                        }
+                    }
+                }
+                val stopAction = TextView(context).apply {
+                    text = "Parar Modo Dock"
+                    textSize = 12.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#E4E6EC"))
+                    gravity = Gravity.CENTER
+                    background = roundedBg(Color.parseColor("#111622"), Color.parseColor("#2B354A"), 6)
+                    setPadding(dp(14), dp(9), dp(14), dp(9))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(8) }
+                    setOnClickListener { stop() }
+                }
+                val closeAction = TextView(context).apply {
+                    text = if (economyModeActive) "Recolher" else "Fechar"
+                    textSize = 11.5f
+                    setTextColor(Color.parseColor("#9BA3B4"))
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(8), dp(8), dp(2))
+                    setOnClickListener {
+                        menuExpanded = false
+                        showingEconomyChoice = false
+                        showingUltraGuide = false
+                        renderFloatingOverlay()
+                    }
+                }
+                panel.addView(title)
+                panel.addView(toggleBtn)
+                panel.addView(stopAction)
+                panel.addView(closeAction)
             }
-            panel.addView(title)
-            panel.addView(primaryAction)
-            writeSettingsAction?.let { panel.addView(it) }
-            panel.addView(stopAction)
-            panel.addView(closeAction)
+            // Swiss-army-knife hinge unfold animation from the right edge
+            panel.alpha = 0f
+            panel.scaleX = 0.35f
+            panel.scaleY = 0.85f
+            panel.rotation = -16f
+            panel.post {
+                panel.pivotX = panel.width.toFloat()
+                panel.pivotY = panel.height * 0.5f
+                panel.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .rotation(0f)
+                    .setDuration(220L)
+                    .setInterpolator(OvershootInterpolator(1.05f))
+                    .start()
+            }
             root.addView(panel)
         } else if (economyModeActive) {
             // Ultra-slim signal-red edge line (3dp visible bar inside 20dp swipe-in touch area)
@@ -487,18 +636,25 @@ class PhoneMirrorStreamer(private val context: Context) {
             }
             root.addView(hitArea)
         } else {
-            // Semi-transparent draggable MultiDock app icon (tap to open Modo Economia option)
+            // Circular MultiDock bubble tucked halfway off the right edge (24dp visible half-moon)
+            val bubbleSize = dp(48)
+            val peekSlot = FrameLayout(context).apply {
+                layoutParams = LinearLayout.LayoutParams(bubbleSize, bubbleSize)
+                clipChildren = false
+                clipToPadding = false
+            }
             val iconFrame = FrameLayout(context).apply {
-                background = roundedBg(Color.argb(185, 7, 10, 19), Color.argb(180, 228, 230, 236), 11)
+                background = roundedBg(Color.argb(215, 7, 10, 19), Color.argb(200, 228, 230, 236), 24)
                 clipToOutline = true
-                alpha = 0.72f
-                setPadding(dp(2), dp(2), dp(2), dp(2))
-                layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
+                alpha = 0.82f
+                translationX = (bubbleSize / 2f)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                layoutParams = FrameLayout.LayoutParams(bubbleSize, bubbleSize)
             }
             val iconView = ImageView(context).apply {
                 setImageResource(R.mipmap.ic_launcher)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                background = roundedBg(Color.TRANSPARENT, Color.TRANSPARENT, 9)
+                background = roundedBg(Color.TRANSPARENT, Color.TRANSPARENT, 20)
                 clipToOutline = true
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
@@ -506,18 +662,17 @@ class PhoneMirrorStreamer(private val context: Context) {
                 )
             }
             iconFrame.addView(iconView)
+            peekSlot.addView(iconFrame)
 
             var downRawX = 0f
             var downRawY = 0f
-            var startX = 0
             var startY = 0
             var moved = false
-            iconFrame.setOnTouchListener { _, ev ->
+            peekSlot.setOnTouchListener { _, ev ->
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         downRawX = ev.rawX
                         downRawY = ev.rawY
-                        startX = lp.x
                         startY = lp.y
                         moved = false
                         true
@@ -525,9 +680,16 @@ class PhoneMirrorStreamer(private val context: Context) {
                     MotionEvent.ACTION_MOVE -> {
                         val dx = ev.rawX - downRawX
                         val dy = ev.rawY - downRawY
-                        if (abs(dx) > dp(8) || abs(dy) > dp(8)) moved = true
-                        if (moved) {
-                            lp.x = (startX - dx.toInt()).coerceAtLeast(0)
+                        if (dx < -dp(16) && abs(dx) > abs(dy)) {
+                            moved = true
+                            showingEconomyChoice = false
+                            showingUltraGuide = false
+                            menuExpanded = true
+                            renderFloatingOverlay()
+                            return@setOnTouchListener true
+                        }
+                        if (abs(dy) > dp(10)) {
+                            moved = true
                             lp.y = (startY + dy.toInt()).coerceAtLeast(dp(24))
                             overlayAnchorY = lp.y
                             runCatching { windowManager.updateViewLayout(root, lp) }
@@ -536,6 +698,8 @@ class PhoneMirrorStreamer(private val context: Context) {
                     }
                     MotionEvent.ACTION_UP -> {
                         if (!moved) {
+                            showingEconomyChoice = false
+                            showingUltraGuide = false
                             menuExpanded = true
                             renderFloatingOverlay()
                         }
@@ -544,7 +708,7 @@ class PhoneMirrorStreamer(private val context: Context) {
                     else -> false
                 }
             }
-            root.addView(iconFrame)
+            root.addView(peekSlot)
         }
 
         runCatching {
@@ -656,7 +820,13 @@ class PhoneMirrorStreamer(private val context: Context) {
                         pkt.putShort(height.toShort())
                         pkt.putLong(info.presentationTimeUs)
                         pkt.put(nal)
-                        MultiDockService.sendBinaryToPc(pkt.array())
+                        val bytes = pkt.array()
+                        val wc = webCastServer
+                        if (wc != null && wc.isRunning) {
+                            wc.broadcastVideo(bytes)
+                        } else {
+                            MultiDockService.sendBinaryToPc(bytes)
+                        }
                     }
                 }
             } finally {
@@ -671,6 +841,7 @@ class PhoneMirrorStreamer(private val context: Context) {
         pcIp: String,
         port: Int,
         tokenBytes: ByteArray,
+        sendUdp: Boolean = true,
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         runCatching {
@@ -695,9 +866,8 @@ class PhoneMirrorStreamer(private val context: Context) {
                 .setAudioPlaybackCaptureConfig(config)
                 .build()
             audioRecord = rec
-            val sock = DatagramSocket()
-            audioSock = sock
-            val addr = InetAddress.getByName(pcIp)
+            val sock = if (sendUdp) DatagramSocket().also { audioSock = it } else null
+            val addr = if (sendUdp && pcIp.isNotBlank()) InetAddress.getByName(pcIp) else null
             rec.startRecording()
 
             audioThread = Thread({
@@ -709,16 +879,21 @@ class PhoneMirrorStreamer(private val context: Context) {
                 packetBuf[2] = 'A'.code.toByte()
                 packetBuf[3] = '1'.code.toByte()
                 System.arraycopy(tokenBytes, 0, packetBuf, 4, 8)
+                val pcmOnly = ByteArray(frameBytes)
 
                 while (running.get()) {
                     val read = try {
-                        rec.read(packetBuf, 12, frameBytes)
+                        if (sendUdp) rec.read(packetBuf, 12, frameBytes) else rec.read(pcmOnly, 0, frameBytes)
                     } catch (_: Exception) {
                         break
                     }
                     if (read > 0) {
-                        runCatching {
-                            sock.send(DatagramPacket(packetBuf, 12 + read, addr, port))
+                        if (sendUdp && sock != null && addr != null) {
+                            runCatching {
+                                sock.send(DatagramPacket(packetBuf, 12 + read, addr, port))
+                            }
+                        } else {
+                            webCastServer?.broadcastAudio(pcmOnly, read)
                         }
                     }
                 }
@@ -737,10 +912,17 @@ class PhoneMirrorStreamer(private val context: Context) {
             runCatching { context.unregisterReceiver(wakeReceiver) }
             wakeReceiverRegistered = false
         }
-        val wasEconomy = economyModeActive
+        val wasWebCast = isWebCastActive
+        isWebCastActive = false
+        webCastServer?.stop()
+        webCastServer = null
+
+        val wasUltra = economyModeActive && ultraEconomySelected
         economyModeActive = false
+        ultraEconomySelected = false
+        showingUltraGuide = false
         menuExpanded = false
-        if (wasEconomy) {
+        if (wasUltra) {
             notifyEconomyModeToPc(false)
         }
         mainHandler.post {
@@ -767,7 +949,10 @@ class PhoneMirrorStreamer(private val context: Context) {
         projection = null
 
         if (wasRunning) {
-            MultiDockService.sendEventToPc("screen", "mirror_stopped", JSONObject())
+            if (!wasWebCast) {
+                MultiDockService.sendEventToPc("screen", "mirror_stopped", JSONObject())
+            }
+            MultiDockService.mirrorStoppedListener?.invoke()
         }
     }
 

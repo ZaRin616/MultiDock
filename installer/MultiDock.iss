@@ -2,7 +2,7 @@
 ; Bundles MultiDock.exe + ADB + ViGEmBus (Xbox 360 virtual gamepad) + Virtual Display Driver (2nd monitor)
 
 #define MyAppName "MultiDock"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "MultiDock Contributors"
 #define MyAppExeName "MultiDock.exe"
 

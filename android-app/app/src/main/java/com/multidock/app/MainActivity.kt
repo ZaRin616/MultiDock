@@ -3,6 +3,8 @@ package com.multidock.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -48,6 +50,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import com.multidock.app.modules.CastDevice
+import com.multidock.app.modules.CastDiscovery
+import com.multidock.app.modules.LocalAdbClient
 import com.multidock.app.service.MultiDockService
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -109,23 +114,51 @@ class MainActivity : AppCompatActivity() {
     private var screenThread: Thread? = null
     private var pendingScreenAutoOpen: Boolean = false
 
-    // Phone -> PC Gaming Mirror (MediaProjection H.264 60 FPS + Game Audio)
+    // Phone -> PC Gaming Mirror & Standalone Cast (MediaProjection H.264 60 FPS + Game Audio)
     private var mirrorDarkMode: Boolean = true
     private var mirrorAudioEnabled: Boolean = true
+    private var pendingWebCastMode: Boolean = false
     private var pendingMirrorResultCode: Int = Activity.RESULT_CANCELED
     private var pendingMirrorData: Intent? = null
+    private var castDiscovery: CastDiscovery? = null
 
     private val mediaProjectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { res ->
         if (res.resultCode == Activity.RESULT_OK && res.data != null) {
-            pendingMirrorResultCode = res.resultCode
-            pendingMirrorData = res.data
             MultiDockService.upgradeForMediaProjection()
-            mirrorStatusLabel.text = "Conectando Modo Jogo ao PC..."
-            MultiDockService.sendEventToPc("screen", "mirror_request", JSONObject())
+            if (pendingWebCastMode) {
+                pendingWebCastMode = false
+                val ok = MultiDockService.phoneMirrorStreamer?.start(
+                    resultCode = res.resultCode,
+                    data = res.data!!,
+                    pcIp = "",
+                    audioPort = 8771,
+                    audioTokenHex = "",
+                    withAudio = mirrorAudioEnabled,
+                    webCastMode = true,
+                ) == true
+                if (ok) {
+                    val ip = (castDiscovery ?: CastDiscovery(this).also { castDiscovery = it }).getLocalWifiIp()
+                    val url = "http://$ip:8772"
+                    runCatching {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("MultiDock Cast", url))
+                    }
+                    Toast.makeText(this, "Abra $url na TV ou navegador (copiado)", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this, "Não foi possível iniciar a transmissão.", Toast.LENGTH_SHORT).show()
+                }
+                refreshMirrorUi()
+            } else {
+                pendingMirrorResultCode = res.resultCode
+                pendingMirrorData = res.data
+                mirrorStatusLabel.text = "Conectando ao PC..."
+                MultiDockService.sendEventToPc("screen", "mirror_request", JSONObject())
+            }
         } else {
-            mirrorStatusLabel.text = "Permissão de captura cancelada."
+            pendingWebCastMode = false
+            mirrorStatusLabel.text = "Captura cancelada."
         }
     }
 
@@ -357,7 +390,7 @@ class MainActivity : AppCompatActivity() {
         return overlay
     }
 
-    private fun setReceiverMode(enable: Boolean) {
+    private fun setReceiverMode(enable: Boolean, ultra: Boolean = false) {
         receiverModeActive = enable
         receiverOverlay.visibility = if (enable) View.VISIBLE else View.GONE
         val lp = window.attributes
@@ -374,16 +407,21 @@ class MainActivity : AppCompatActivity() {
                 ContextCompat.startForegroundService(this, Intent(this, MultiDockService::class.java))
                 refreshStatusUi()
             }
-            val devAdb = runCatching {
-                android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1 &&
-                    (android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.ADB_ENABLED, 0) == 1 ||
-                        android.provider.Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) == 1)
-            }.getOrDefault(false)
-            MultiDockService.sendEventToPc(
-                "screen",
-                "economy_mode",
-                JSONObject().put("enabled", true).put("dev_mode", devAdb),
-            )
+            if (ultra) {
+                val devAdb = runCatching {
+                    android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1 &&
+                        (android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.ADB_ENABLED, 0) == 1 ||
+                            android.provider.Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) == 1)
+                }.getOrDefault(false)
+                MultiDockService.sendEventToPc(
+                    "screen",
+                    "economy_mode",
+                    JSONObject().put("enabled", true).put("dev_mode", devAdb),
+                )
+                if (LocalAdbClient.isPaired(this) && MultiDockService.connectedClients == 0) {
+                    LocalAdbClient.setScreenPower(this, true)
+                }
+            }
         } else {
             runCatching { stopLockTask() }
             insetsController.show(WindowInsetsCompat.Type.systemBars())
@@ -395,7 +433,43 @@ class MainActivity : AppCompatActivity() {
                 "economy_mode",
                 JSONObject().put("enabled", false).put("dev_mode", false),
             )
+            if (LocalAdbClient.isLocalScreenOff()) {
+                LocalAdbClient.setScreenPower(this, false)
+            }
         }
+    }
+
+    private fun showReceiverModeChoiceDialog() {
+        val devAdb = runCatching {
+            android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1 &&
+                (android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.ADB_ENABLED, 0) == 1 ||
+                    android.provider.Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) == 1)
+        }.getOrDefault(false)
+        val ultraReady = LocalAdbClient.isPaired(this) || (MultiDockService.connectedClients > 0 && devAdb)
+
+        AlertDialog.Builder(this)
+            .setTitle("Modo Receptor")
+            .setMessage("Escolha o nível de economia:\n\n• Economia: tela preta bloqueada com brilho mínimo.\n• Ultra Economia: apaga 100% o painel (requer Depuração por Wi-Fi ativa). Aperte Volume + ou - para acender.")
+            .setPositiveButton("Economia") { _, _ ->
+                setReceiverMode(true, ultra = false)
+            }
+            .setNeutralButton("Ultra Economia") { _, _ ->
+                if (ultraReady) {
+                    setReceiverMode(true, ultra = true)
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("Ativar Ultra Economia")
+                        .setMessage("Para apagar 100% a tela:\n\n1. Vá em Configurações → Opções do desenvolvedor → Depuração por Wi-Fi\n2. Toque em 'Parear dispositivo com código de pareamento'\n3. Digite os 6 dígitos na notificação do MultiDock.\n\nToque em OK para aguardar o código.")
+                        .setPositiveButton("OK") { _, _ ->
+                            LocalAdbClient.startPairingWatch(this)
+                            Toast.makeText(this, "Aguardando código na notificação...", Toast.LENGTH_LONG).show()
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun cardBox(marginBottomDp: Int = 12): LinearLayout = LinearLayout(this).apply {
@@ -490,15 +564,113 @@ class MainActivity : AppCompatActivity() {
         })
         col.addView(pairingSection)
 
-        val usbCard = cardBox(0)
-        usbCard.addView(sectionLabel("CABO USB"))
-        usbCard.addView(secondaryButton("Ativar Vínculo USB") {
-            runCatching { startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)) }
+        val helpCard = cardBox(0)
+        helpCard.addView(sectionLabel("AJUDA"))
+        helpCard.addView(secondaryButton("Manual de Uso") {
+            openUserManualDialog()
         })
-        col.addView(usbCard)
+        col.addView(helpCard)
 
         scroll.addView(col)
         return scroll
+    }
+
+    private fun openUserManualDialog() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(paperColor)
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+        }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(12))
+        }
+        val logoFrame = FrameLayout(this).apply {
+            background = roundedBox(paperColor, Color.parseColor("#E4E6EC"), 8)
+            clipToOutline = true
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) }
+        }
+        logoFrame.addView(ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        })
+        headerRow.addView(logoFrame)
+        headerRow.addView(TextView(this).apply {
+            text = "Manual de Uso"
+            textSize = 19f
+            typeface = fontDisplayBold
+            setTextColor(inkColor)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        root.addView(headerRow)
+
+        val sections = listOf(
+            "CONEXÃO" to "Ative o serviço e conecte o celular ao PC pelo mesmo Wi-Fi ou cabo USB. Toque em 'Escanear QR Code do PC' (ou use o código de 6 dígitos) para parear. Quando conectado, o pareamento fica oculto automaticamente — use 'Trocar de computador' se precisar mudar de PC.",
+            "MOUSE E TECLADO" to "Na aba Mouse, arraste 1 dedo para mover o cursor, toque para clicar, use 2 dedos para rolar a página e dê um toque com 2 dedos para o botão direito. Na aba Teclado, digite textos e use teclas de atalho e controle de volume/mídia do PC.",
+            "GAMEPAD" to "Conecte até 4 controles Bluetooth ou USB-C no celular para usá-los como controles Xbox 360 no Windows, com calibração de zona morta, sensibilidade e mira por giroscópio. O 'Modo Receptor' bloqueia ou apaga a tela enquanto você joga no PC (aperte Volume + ou - para acender).",
+            "TELA — MODO DOCK" to "Projeta a imagem e o som do celular no PC, Smart TV, TV Box, Projetor ou qualquer navegador. Toque em 'Iniciar Modo Dock' para enviar ao PC ou em 'Buscar Telas' para descobrir TVs e projetores no Wi-Fi ou abrir pelo Navegador Web.",
+            "ECONOMIA E ULTRA ECONOMIA" to "Com o Modo Dock ativo, toque no balão flutuante no canto da tela para ativar:\n• Economia: reduz o brilho do celular ao mínimo sem escurecer a TV/PC.\n• Ultra Economia: apaga 100% a tela do celular mantendo a transmissão (requer Depuração por Wi-Fi pareada 1 vez). Aperte Volume + ou - para acender.",
+            "TELA — 2ª TELA" to "Estende a área de trabalho do Windows para a tela do celular em um toque. A orientação acompanha automaticamente o giro do aparelho e você pode tocar na tela para clicar no PC.",
+            "DICAS ÚTEIS" to "Para evitar que o Android encerre o MultiDock em segundo plano, vá em Configurações do App → Bateria e marque 'Sem restrições'. Tudo funciona 100% local, sem conta e sem internet externa.",
+        )
+
+        val contentCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for ((idx, pair) in sections.withIndex()) {
+            val (secTitle, secBody) = pair
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = roundedBox(canvasColor, lineColor, 9)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { if (idx < sections.lastIndex) bottomMargin = dp(10) }
+            }
+            card.addView(TextView(this).apply {
+                text = secTitle
+                textSize = 11f
+                typeface = fontDisplayBold
+                letterSpacing = 0.08f
+                setTextColor(accentColor)
+                setPadding(0, 0, 0, dp(4))
+            })
+            card.addView(TextView(this).apply {
+                text = secBody
+                textSize = 12.8f
+                typeface = fontBody
+                setTextColor(inkColor)
+                setLineSpacing(dp(2).toFloat(), 1.0f)
+            })
+            contentCol.addView(card)
+        }
+
+        val scroll = ScrollView(this).apply {
+            addView(contentCol)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(400),
+            )
+        }
+        root.addView(scroll)
+
+        var dlg: AlertDialog? = null
+        val closeBtn = primaryButton("Fechar") { dlg?.dismiss() }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(12) }
+        }
+        root.addView(closeBtn)
+
+        dlg = AlertDialog.Builder(this).setView(root).create()
+        dlg.show()
     }
 
     private fun handleScannedQr(raw: String) {
@@ -826,29 +998,38 @@ class MainActivity : AppCompatActivity() {
         gpDeviceStatus = itemSub("Aguardando controle...")
         recCard.addView(gpDeviceStatus)
         recCard.addView(primaryButton("Ativar Modo Receptor") {
-            setReceiverMode(true)
+            showReceiverModeChoiceDialog()
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(10) }
         })
-        recCard.addView(secondaryButton("Conectar Controle USB-C") {
+        lateinit var usbPadBtn: Button
+        usbPadBtn = secondaryButton("Conectar Controle USB-C (PC)") {
             if (!MultiDockService.isRunning) {
                 ContextCompat.startForegroundService(this, Intent(this, MultiDockService::class.java))
             }
             val drv = MultiDockService.usbXInputDriver
             if (drv != null) {
-                val ok = drv.scanAndConnect(requestPermission = true)
-                Toast.makeText(
-                    this,
-                    if (ok) "Controle USB-C conectado (${drv.activeDeviceName})!" else "Aceite a permissão USB ou plugue o controle no USB-C.",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                if (drv.isActive) {
+                    drv.releaseForAndroidGames()
+                    usbPadBtn.text = "Conectar Controle USB-C (PC)"
+                    Toast.makeText(this, "Controle USB-C liberado para jogos no celular.", Toast.LENGTH_SHORT).show()
+                } else {
+                    val ok = drv.scanAndConnect(requestPermission = true)
+                    if (ok) usbPadBtn.text = "Liberar Controle USB-C"
+                    Toast.makeText(
+                        this,
+                        if (ok) "Controle USB-C conectado ao PC (${drv.activeDeviceName})!" else "Aceite a permissão USB ou plugue o controle no USB-C.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
             } else {
                 Toast.makeText(this, "Serviço iniciando, tente novamente.", Toast.LENGTH_SHORT).show()
             }
-        })
+        }
+        recCard.addView(usbPadBtn)
         col.addView(recCard)
 
         val calCard = cardBox(0)
@@ -957,24 +1138,32 @@ class MainActivity : AppCompatActivity() {
         }
 
         val mirrorCard = cardBox()
-        mirrorCard.addView(sectionLabel("MODO JOGO"))
+        mirrorCard.addView(sectionLabel("MODO DOCK"))
         mirrorStatusLabel = itemSub("Parado")
         mirrorCard.addView(mirrorStatusLabel)
-        mirrorCard.addView(settingSwitch("Transmitir áudio para o PC", mirrorAudioEnabled) {
+        mirrorCard.addView(settingSwitch("Transmitir áudio", mirrorAudioEnabled) {
             mirrorAudioEnabled = it
         })
         mirrorCard.addView(spacer(8))
-        mirrorToggleBtn = primaryButton("Iniciar Modo Jogo") {
+        mirrorToggleBtn = primaryButton("Iniciar Modo Dock") {
             val streamer = MultiDockService.phoneMirrorStreamer
             if (streamer != null && streamer.isRunning) {
                 streamer.stop()
                 applyMirrorBrightness(false)
                 refreshMirrorUi()
             } else {
-                requestStartPhoneMirror()
+                requestStartPhoneMirror(webCast = false)
             }
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(10) }
         }
         mirrorCard.addView(mirrorToggleBtn)
+        mirrorCard.addView(secondaryButton("Buscar Telas (TV / Projetor / Navegador)") {
+            openCastPickerDialog()
+        })
         col.addView(mirrorCard)
 
         val scrCard = cardBox(0)
@@ -1005,20 +1194,178 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshMirrorUi() {
-        val active = MultiDockService.phoneMirrorStreamer?.isRunning == true
-        mirrorToggleBtn.text = if (active) "Parar Modo Jogo" else "Iniciar Modo Jogo"
+        val streamer = MultiDockService.phoneMirrorStreamer
+        val active = streamer?.isRunning == true
+        mirrorToggleBtn.text = if (active) "Parar Modo Dock" else "Iniciar Modo Dock"
         mirrorToggleBtn.background = if (active) {
             roundedBox(accentColor, Color.TRANSPARENT, 6)
         } else {
-            pressableButtonBg(canvasColor, Color.parseColor("#2B354A"), 6)
+            pressableButtonBg(paperColor, Color.parseColor("#2B354A"), 6)
         }
-        mirrorStatusLabel.text = if (active) "Ativo" else "Parado"
+        mirrorStatusLabel.text = when {
+            active && streamer?.isWebCastActive == true -> {
+                val ip = (castDiscovery ?: CastDiscovery(this).also { castDiscovery = it }).getLocalWifiIp()
+                "Ativo no navegador: http://$ip:8772"
+            }
+            active -> "Ativo no PC"
+            else -> "Parado"
+        }
     }
 
-    private fun requestStartPhoneMirror() {
+    private fun openCastPickerDialog() {
+        val disc = castDiscovery ?: CastDiscovery(this).also { castDiscovery = it }
+        val localIp = disc.getLocalWifiIp()
+        val webUrl = "http://$localIp:8772"
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(paperColor)
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+        }
+
+        val header = TextView(this).apply {
+            text = "Transmitir para"
+            textSize = 18f
+            typeface = fontDisplayBold
+            setTextColor(inkColor)
+            setPadding(0, 0, 0, dp(4))
+        }
+        val scanStatus = TextView(this).apply {
+            text = "Procurando TVs, TV Boxes e projetores no Wi-Fi..."
+            textSize = 12.5f
+            typeface = fontBody
+            setTextColor(mutedColor)
+            setPadding(0, 0, 0, dp(12))
+        }
+        val listContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val scroll = ScrollView(this).apply {
+            addView(listContainer)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(300),
+            )
+        }
+
+        var dlg: AlertDialog? = null
+
+        fun addTargetCard(title: String, sub: String, highlight: Boolean = false, onClick: () -> Unit) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = pressableButtonBg(canvasColor, if (highlight) accentColor else lineColor, 8)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(8) }
+                setOnClickListener {
+                    disc.stopScan()
+                    dlg?.dismiss()
+                    onClick()
+                }
+            }
+            card.addView(TextView(this).apply {
+                text = title
+                textSize = 14.5f
+                typeface = fontDisplayBold
+                setTextColor(inkColor)
+            })
+            card.addView(TextView(this).apply {
+                text = sub
+                textSize = 12f
+                typeface = fontBody
+                setTextColor(mutedColor)
+                setPadding(0, dp(2), 0, 0)
+            })
+            listContainer.addView(card)
+        }
+
+        fun renderList(devices: List<CastDevice>) {
+            listContainer.removeAllViews()
+            if (MultiDockService.isRunning && MultiDockService.connectedClients > 0) {
+                addTargetCard("Computador (MultiDock PC)", "Conectado · Modo Dock", highlight = true) {
+                    requestStartPhoneMirror(webCast = false)
+                }
+            }
+            addTargetCard("Navegador Web (TV / Projetor / PC)", webUrl) {
+                requestStartPhoneMirror(webCast = true)
+            }
+            for (d in devices) {
+                addTargetCard(d.name, d.subtitle) {
+                    Toast.makeText(this, "Selecione \"${d.name}\" na tela de Transmissão.", Toast.LENGTH_LONG).show()
+                    openSystemWirelessCast()
+                }
+            }
+        }
+
+        fun startDiscovery() {
+            scanStatus.text = "Procurando TVs, TV Boxes e projetores no Wi-Fi..."
+            renderList(emptyList())
+            disc.startScan(
+                durationMs = 4500L,
+                onUpdate = { list ->
+                    scanStatus.text = "Dispositivos encontrados: ${list.size}"
+                    renderList(list)
+                },
+                onDone = { list ->
+                    scanStatus.text = if (list.isEmpty()) {
+                        "Nenhuma TV encontrada automaticamente. Use Navegador Web ou Tela sem fio."
+                    } else {
+                        "Dispositivos encontrados: ${list.size}"
+                    }
+                    renderList(list)
+                },
+            )
+        }
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(10), 0, 0)
+        }
+        btnRow.addView(secondaryButton("Buscar novamente") { startDiscovery() }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+        })
+        btnRow.addView(secondaryButton("Tela sem fio") {
+            disc.stopScan()
+            dlg?.dismiss()
+            openSystemWirelessCast()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+
+        root.addView(header)
+        root.addView(scanStatus)
+        root.addView(scroll)
+        root.addView(btnRow)
+
+        dlg = AlertDialog.Builder(this)
+            .setView(root)
+            .setOnDismissListener { disc.stopScan() }
+            .create()
+        dlg.show()
+        startDiscovery()
+    }
+
+    private fun openSystemWirelessCast() {
+        val intents = listOf(
+            Intent(android.provider.Settings.ACTION_CAST_SETTINGS),
+            Intent("android.settings.WIFI_DISPLAY_SETTINGS"),
+            Intent(android.provider.Settings.ACTION_SETTINGS),
+        )
+        for (it in intents) {
+            if (runCatching { startActivity(it); true }.getOrDefault(false)) return
+        }
+    }
+
+    private fun requestStartPhoneMirror(webCast: Boolean = false) {
         if (!MultiDockService.isRunning) {
-            Toast.makeText(this, "Ative o serviço na aba Conexão primeiro.", Toast.LENGTH_SHORT).show()
-            return
+            if (webCast) {
+                ContextCompat.startForegroundService(this, Intent(this, MultiDockService::class.java))
+            } else {
+                Toast.makeText(this, "Ative o serviço na aba Conexão primeiro.", Toast.LENGTH_SHORT).show()
+                return
+            }
         }
         if (!android.provider.Settings.canDrawOverlays(this)) {
             Toast.makeText(
@@ -1041,6 +1388,7 @@ class MainActivity : AppCompatActivity() {
         ) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
         }
+        pendingWebCastMode = webCast
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
     }
@@ -1229,6 +1577,12 @@ class MainActivity : AppCompatActivity() {
             setOnCheckedChangeListener { _, checked -> onChange(checked) }
         }
 
+    override fun onResume() {
+        super.onResume()
+        refreshStatusUi()
+        refreshMirrorUi()
+    }
+
     override fun onStart() {
         super.onStart()
         refreshStatusUi()
@@ -1402,7 +1756,23 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (receiverModeActive && event.keyCode == KeyEvent.KEYCODE_BACK) return true
+        if (receiverModeActive) {
+            if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    MultiDockService.sendEventToPc(
+                        "screen",
+                        "economy_mode",
+                        JSONObject().put("enabled", false).put("dev_mode", false),
+                    )
+                    if (LocalAdbClient.isLocalScreenOff()) {
+                        LocalAdbClient.setScreenPower(this, false)
+                    }
+                    setReceiverMode(false)
+                }
+                return true
+            }
+            if (event.keyCode == KeyEvent.KEYCODE_BACK) return true
+        }
         return super.dispatchKeyEvent(event)
     }
 

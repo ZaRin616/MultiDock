@@ -6,3 +6,7 @@
 -dontwarn com.google.zxing.**
 -keep class com.multidock.app.PortraitCaptureActivity { *; }
 -keep class com.multidock.app.modules.ScreenPowerHelper { *; }
+-keep class io.github.muntashirakon.adb.** { *; }
+-dontwarn io.github.muntashirakon.adb.**
+-keep class org.conscrypt.** { *; }
+-dontwarn org.conscrypt.**

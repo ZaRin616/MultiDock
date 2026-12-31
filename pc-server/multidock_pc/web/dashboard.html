@@ -659,7 +659,7 @@
             <div class="hub-tile-top">
               <span class="hub-ico"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
             </div>
-            <div><strong>Tela &amp; Modo Jogo</strong><span id="ov-scr-state" class="hub-tile-state">Parado</span></div>
+            <div><strong>Tela &amp; Modo Dock</strong><span id="ov-scr-state" class="hub-tile-state">Parado</span></div>
           </button>
           <button id="tile-gamepad" class="hub-tile" onclick="openTabByName('gamepad')">
             <div class="hub-tile-top">
@@ -1008,7 +1008,7 @@
     <section id="tab-screen" class="panel">
       <h1>Tela</h1>
 
-      <div class="section-title">Modo Jogo</div>
+      <div class="section-title">Modo Dock</div>
       <div class="row-item">
         <div class="row-meta">
           <strong>Tela do celular no PC</strong>
@@ -1017,7 +1017,7 @@
         <div class="actions">
           <button id="btn-mirror-wake" class="btn sec" style="display:none" onclick="post('/api/screen', {action:'mirror_wake'}, 'Tela do celular acesa.')">Acender Tela</button>
           <button class="btn" onclick="openMirrorFullscreen()">Tela Cheia</button>
-          <button id="btn-mirror-stop" class="btn sec" onclick="post('/api/screen', {action:'mirror_stop'}, 'Modo Jogo encerrado.')">Parar</button>
+          <button id="btn-mirror-stop" class="btn sec" onclick="post('/api/screen', {action:'mirror_stop'}, 'Modo Dock encerrado.')">Parar</button>
         </div>
       </div>
       <div id="mirror-stage" class="mirror-stage" ondblclick="openMirrorFullscreen()">
@@ -1317,7 +1317,7 @@
       const scr = m.screen || {};
       const mir = scr.mirror || {};
       const scrSummary = mir.active
-        ? 'Modo Jogo ativo'
+        ? 'Modo Dock ativo'
         : (scr.running ? '2ª Tela ativa' : 'Parado');
       document.getElementById('ov-scr-state').textContent = scrSummary;
       document.getElementById('tile-screen')?.classList.toggle('active', Boolean(mir.active || scr.running));
@@ -1546,7 +1546,7 @@
       const st = document.getElementById('mirror-stage');
       if (!st) return;
       if (!st.classList.contains('live')) {
-        notify('Inicie o Modo Jogo no celular primeiro.');
+        notify('Inicie o Modo Dock no celular primeiro.');
         return;
       }
       if (mirrorIsFs) {
